@@ -1,0 +1,26 @@
+{
+  "name": "hazeljs-frame-benchmarks",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Correctness-checked performance comparison for @hazeljs/frame",
+  "scripts": {
+    "generate": "ts-node src/generate.ts",
+    "generate:smoke": "ts-node src/generate.ts --sizes 100000",
+    "bench:smoke": "ts-node src/run.ts --mode smoke",
+    "bench:full": "ts-node src/run.ts --mode full",
+    "report": "ts-node src/report.ts"
+  },
+  "dependencies": {
+    "@duckdb/node-api": "2.0.1-r.1",
+    "@hazeljs/frame": "file:../../packages/frame",
+    "arquero": "^8.0.3"
+  },
+  "devDependencies": {
+    "@types/node": "^20.19.39",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.9.3"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

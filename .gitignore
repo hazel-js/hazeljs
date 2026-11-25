@@ -49,4 +49,11 @@ benchmarks/agent-runtime/results/*.json
 benchmarks/agent-runtime/results/*.md
 benchmarks/agent-runtime/results/raw/
 benchmarks/agent-runtime/node_modules/
-benchmarks/agent-runtime/dist/ 
+benchmarks/agent-runtime/dist/
+
+# HazelFrame benchmark generated datasets (keep results markdown tracked)
+benchmarks/frame/data/
+benchmarks/frame/node_modules/
+benchmarks/frame/dist/
+benchmarks/frame/results/raw/
+benchmarks/frame/.venv/ 

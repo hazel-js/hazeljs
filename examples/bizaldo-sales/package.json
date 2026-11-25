@@ -1,0 +1,25 @@
+{
+  "name": "bizaldo-sales-frame-example",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Bizaldo sales analytics demo for @hazeljs/frame",
+  "main": "dist/run-offline.js",
+  "scripts": {
+    "build": "tsc",
+    "start": "npm run build && node dist/run-offline.js",
+    "dev": "ts-node src/run-offline.ts"
+  },
+  "dependencies": {
+    "@hazeljs/agent": "file:../../packages/agent",
+    "@hazeljs/core": "file:../../packages/core",
+    "@hazeljs/frame": "file:../../packages/frame"
+  },
+  "devDependencies": {
+    "@types/node": "^20.19.39",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.9.3"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

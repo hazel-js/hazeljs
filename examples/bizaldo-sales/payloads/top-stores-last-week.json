@@ -1,0 +1,84 @@
+{
+  "datasetId": "bizaldo-sales",
+  "plan": {
+    "version": 1,
+    "schema": {
+      "merchantId": "string",
+      "storeId": "string",
+      "status": "string",
+      "currency": "string",
+      "amountOre": "bigint",
+      "soldAt": "timestamp"
+    },
+    "ops": [
+      {
+        "type": "filter",
+        "column": "status",
+        "op": "eq",
+        "literal": {
+          "kind": "string",
+          "value": "completed"
+        }
+      },
+      {
+        "type": "filter",
+        "column": "currency",
+        "op": "eq",
+        "literal": {
+          "kind": "string",
+          "value": "SEK"
+        }
+      },
+      {
+        "type": "filter",
+        "column": "soldAt",
+        "op": "gte",
+        "literal": {
+          "kind": "timestamp",
+          "value": "2024-03-10T23:00:00.000Z"
+        }
+      },
+      {
+        "type": "filter",
+        "column": "soldAt",
+        "op": "lt",
+        "literal": {
+          "kind": "timestamp",
+          "value": "2024-03-17T23:00:00.000Z"
+        }
+      },
+      {
+        "type": "groupBy",
+        "columns": [
+          "storeId"
+        ]
+      },
+      {
+        "type": "aggregate",
+        "aggregations": {
+          "grossSalesOre": {
+            "fn": "sum",
+            "column": "amountOre"
+          }
+        }
+      },
+      {
+        "type": "sort",
+        "sorts": [
+          {
+            "column": "grossSalesOre",
+            "direction": "desc"
+          },
+          {
+            "column": "storeId",
+            "direction": "asc"
+          }
+        ]
+      },
+      {
+        "type": "limit",
+        "count": 5
+      }
+    ]
+  }
+}
