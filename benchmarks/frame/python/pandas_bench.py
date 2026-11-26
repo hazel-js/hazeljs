@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """
-pandas side — one test per process (same model as HazelFrame Node worker).
+pandas worker — one test per fresh process.
 
-Timed from process start: import → read Parquet → query → print JSON.
+Scored metric (queryMs): high-res clock around read + query + result rows only.
+Library import happens before the clock starts (warm / in-process reuse model).
 
   python pandas_bench.py <parquet> <test_name>
 """
@@ -11,10 +12,7 @@ import json
 import sys
 import time
 
-# Clock starts before imports so process cost matches the Node worker.
-T0 = time.perf_counter()
-
-import pandas as pd  # noqa: E402
+import pandas as pd
 
 
 def top5_stores(df):
@@ -94,10 +92,15 @@ def main():
         print(json.dumps({"error": f"unknown test {name}"}))
         sys.exit(2)
 
+    # Touch pandas after import (not scored) — mirrors a process that already used the lib.
+    pd.DataFrame({"x": [1]})
+
+    t0 = time.perf_counter()
     df = pd.read_parquet(path)
     out = TESTS[name](df)
-    ms = (time.perf_counter() - T0) * 1000
-    print(json.dumps({"name": name, "ms": ms, "rows": rows_from(name, out)}))
+    rows = rows_from(name, out)
+    query_ms = (time.perf_counter() - t0) * 1000
+    print(json.dumps({"name": name, "queryMs": query_ms, "rows": rows}))
 
 
 if __name__ == "__main__":

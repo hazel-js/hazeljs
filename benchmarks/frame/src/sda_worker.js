@@ -1,26 +1,18 @@
 /**
- * simple-data-analysis side — one test per process (same model as hazel_worker).
+ * simple-data-analysis worker — one test per fresh process.
  *
- * Timed from process start, before loading @nshiab/simple-data-analysis:
- *   boot → import → read Parquet → query → print JSON
+ * Scored metric (queryMs): high-res clock around read + query + result rows only.
+ * Library import + SimpleDB/DuckDB init happen before the clock (warm reuse model).
  *
- * SDA also runs on DuckDB (duckdb-node-neo), so this is the closest
- * TypeScript peer to HazelFrame.
- *
- *   npx ts-node --transpile-only src/sda_worker.ts <parquet> <test_name>
+ *   node src/sda_worker.js <parquet> <test_name>
  */
 
-const t0 = process.hrtime.bigint();
+'use strict';
 
-// Require after the clock starts (ESM import would be hoisted).
-// eslint-disable-next-line @typescript-eslint/no-require-imports
-const { SimpleDB } = require('@nshiab/simple-data-analysis') as typeof import('@nshiab/simple-data-analysis');
+const { SimpleDB } = require('@nshiab/simple-data-analysis');
 
-type AnyRow = Record<string, string | number>;
-
-const TESTS: Record<string, (parquet: string) => Promise<AnyRow[]>> = {
-  top5_stores: async (parquet) => {
-    const sdb = new SimpleDB();
+const TESTS = {
+  top5_stores: async (sdb, parquet) => {
     const table = sdb.newTable('sales');
     await table.loadData(parquet);
     table.filter(`status = 'completed' AND currency = 'SEK'`);
@@ -31,8 +23,7 @@ const TESTS: Record<string, (parquet: string) => Promise<AnyRow[]>> = {
     return rows.map((r) => ({ storeId: String(r.storeId), gross: Number(r.sum) }));
   },
 
-  currency_totals: async (parquet) => {
-    const sdb = new SimpleDB();
+  currency_totals: async (sdb, parquet) => {
     const table = sdb.newTable('sales');
     await table.loadData(parquet);
     table.filter(`status = 'completed'`);
@@ -42,8 +33,7 @@ const TESTS: Record<string, (parquet: string) => Promise<AnyRow[]>> = {
     return rows.map((r) => ({ currency: String(r.currency), gross: Number(r.sum) }));
   },
 
-  status_counts: async (parquet) => {
-    const sdb = new SimpleDB();
+  status_counts: async (sdb, parquet) => {
     const table = sdb.newTable('sales');
     await table.loadData(parquet);
     table.summarize({ columns: 'storeId', by: 'status', stats: 'count' });
@@ -52,16 +42,14 @@ const TESTS: Record<string, (parquet: string) => Promise<AnyRow[]>> = {
     return rows.map((r) => ({ status: String(r.status), n: Number(r.count) }));
   },
 
-  pending_count: async (parquet) => {
-    const sdb = new SimpleDB();
+  pending_count: async (sdb, parquet) => {
     const table = sdb.newTable('sales');
     await table.loadData(parquet);
     const count = await table.getRowCount({ conditions: `status = 'pending'` });
     return [{ count: Number(count) }];
   },
 
-  high_value_filter: async (parquet) => {
-    const sdb = new SimpleDB();
+  high_value_filter: async (sdb, parquet) => {
     const table = sdb.newTable('sales');
     await table.loadData(parquet);
     table.filter(`status = 'completed' AND amountOre >= 40000`);
@@ -85,9 +73,13 @@ async function main() {
     process.exit(2);
   }
 
-  const rows = await fn(parquet);
-  const ms = Number(process.hrtime.bigint() - t0) / 1e6;
-  process.stdout.write(JSON.stringify({ name, ms, rows }));
+  // Warm DuckDB via SimpleDB (not scored) — mirrors a process that already served traffic.
+  const sdb = new SimpleDB();
+
+  const t0 = process.hrtime.bigint();
+  const rows = await fn(sdb, parquet);
+  const queryMs = Number(process.hrtime.bigint() - t0) / 1e6;
+  process.stdout.write(JSON.stringify({ name, queryMs, rows }));
 }
 
 main().catch((err) => {

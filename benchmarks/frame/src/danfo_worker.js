@@ -1,38 +1,24 @@
 /**
- * danfo.js side — one test per process (same model as hazel_worker / pandas).
+ * danfo.js worker — one test per fresh process.
  *
- * Timed from process start, before loading danfojs-node:
- *   boot → import → read CSV → query → print JSON
+ * Scored metric (queryMs): high-res clock around read + query + result rows only.
+ * Library import happens before the clock starts (warm / in-process reuse model).
  *
- * danfojs-node has no Parquet reader; we use the twin CSV (same rows as the
- * Parquet file HazelFrame / pandas read).
+ * danfojs-node has no Parquet reader; uses the twin CSV (identical rows).
  *
- *   npx ts-node --transpile-only src/danfo_worker.ts <csv> <test_name>
+ *   node src/danfo_worker.js <csv> <test_name>
  */
 
-const t0 = process.hrtime.bigint();
+'use strict';
 
-// Require after the clock starts (ESM import would be hoisted).
-// eslint-disable-next-line @typescript-eslint/no-require-imports
-const dfd = require('danfojs-node') as typeof import('danfojs-node');
+const dfd = require('danfojs-node');
 
-type AnyRow = Record<string, string | number>;
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-type DanfoDF = any;
-
-function toRows(frame: DanfoDF): AnyRow[] {
-  const cols: string[] = frame.columns;
-  return (frame.values as unknown[][]).map((vals) =>
-    Object.fromEntries(cols.map((c, i) => [c, vals[i]])),
-  );
+function toRows(frame) {
+  const cols = frame.columns;
+  return frame.values.map((vals) => Object.fromEntries(cols.map((c, i) => [c, vals[i]])));
 }
 
-function sortRows(
-  rows: AnyRow[],
-  primary: string,
-  primaryAsc: boolean,
-  secondary: string,
-): AnyRow[] {
+function sortRows(rows, primary, primaryAsc, secondary) {
   return [...rows].sort((a, b) => {
     const av = Number(a[primary]);
     const bv = Number(b[primary]);
@@ -41,7 +27,7 @@ function sortRows(
   });
 }
 
-const TESTS: Record<string, (csv: string) => Promise<AnyRow[]>> = {
+const TESTS = {
   top5_stores: async (csv) => {
     const df = await dfd.readCSV(csv);
     const g = df
@@ -107,9 +93,13 @@ async function main() {
     process.exit(2);
   }
 
+  // Touch danfo after import (not scored) — mirrors a process that already used the lib.
+  new dfd.DataFrame({ x: [1] });
+
+  const t0 = process.hrtime.bigint();
   const rows = await fn(csv);
-  const ms = Number(process.hrtime.bigint() - t0) / 1e6;
-  process.stdout.write(JSON.stringify({ name, ms, rows }));
+  const queryMs = Number(process.hrtime.bigint() - t0) / 1e6;
+  process.stdout.write(JSON.stringify({ name, queryMs, rows }));
 }
 
 main().catch((err) => {

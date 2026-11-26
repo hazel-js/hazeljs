@@ -1,15 +1,18 @@
 /**
- * HazelFrame vs SDA vs pandas vs danfo.js — justifiable process-level benchmark.
+ * HazelFrame vs SDA vs pandas vs danfo.js — warm-query benchmark.
  *
  * For every test, EACH side runs in a fresh process:
- *   • HazelFrame → new Node process  (src/hazel_worker.ts)  — Parquet (DuckDB)
- *   • SDA        → new Node process  (src/sda_worker.ts)    — Parquet (DuckDB)
- *   • pandas     → new Python process (python/pandas_bench.py) — Parquet
- *   • danfo.js   → new Node process  (src/danfo_worker.ts)  — twin CSV
- *                 (danfojs-node has no Parquet reader)
+ *   • HazelFrame → node src/hazel_worker.js     — Parquet (DuckDB)
+ *   • SDA        → node src/sda_worker.js       — Parquet (DuckDB)
+ *   • pandas     → python pandas_bench.py      — Parquet
+ *   • danfo.js   → node src/danfo_worker.js     — twin CSV
  *
- * Each worker times from process start: boot → import → read → query.
- * The parent only orchestrates and checks correctness.
+ * Primary score = worker queryMs: library + engine already warmed, then
+ *   high-res clock around read + query + result rows (same for every side).
+ * That matches in-process reuse (server / agent tool) and shows API path cost.
+ *
+ * Secondary = parent cold wall-clock (spawn → exit), printed once so cold
+ * one-shot is not confused with warm query (HF ≈ SDA cold: same Node+DuckDB boot).
  *
  *   npm start
  *   npm start -- 1000000
@@ -100,10 +103,11 @@ const TESTS: TestMeta[] = [
 ];
 
 async function main() {
-  console.log(`\nHazelFrame vs SDA vs pandas vs danfo.js — ${TESTS.length} tests\n`);
+  console.log(`\nHazelFrame vs SDA vs pandas vs danfo.js — ${TESTS.length} tests (warm query)\n`);
   console.log(`Machine: ${os.cpus()[0]?.model ?? 'unknown'} | ${os.arch()} | Node ${process.version}`);
   console.log(`Rows:    ${N.toLocaleString()}`);
-  console.log(`Timing:  fresh process each side — start → import → read → query`);
+  console.log(`Timing:  PRIMARY = queryMs (lib+engine warm → read + query + rows)`);
+  console.log(`         SECONDARY = cold wall-clock sample (spawn → exit), printed below`);
   console.log(
     `I/O:     HazelFrame + SDA + pandas = Parquet; danfo.js = twin CSV (no Parquet reader)`,
   );
@@ -137,6 +141,8 @@ async function main() {
     '| ------------------ | ---------: | --------: | --------: | --------: | -------- |',
   );
 
+  const coldSample: Record<string, number> = {};
+
   for (const t of TESTS) {
     const expected = expectedAll[t.name];
     try {
@@ -149,8 +155,15 @@ async function main() {
       check(`${t.name}/pandas`, pd.rows, expected);
       check(`${t.name}/danfo`, df.rows, expected);
 
+      if (t.name === TESTS[0].name) {
+        coldSample.hazel = hf.coldMs;
+        coldSample.sda = sda.coldMs;
+        coldSample.pandas = pd.coldMs;
+        coldSample.danfo = df.coldMs;
+      }
+
       console.log(
-        `| ${t.name.padEnd(18)} | ${fmt(hf.ms).padStart(10)} | ${fmt(sda.ms).padStart(9)} | ${fmt(pd.ms).padStart(9)} | ${fmt(df.ms).padStart(9)} | ok       |`,
+        `| ${t.name.padEnd(18)} | ${fmt(hf.queryMs).padStart(10)} | ${fmt(sda.queryMs).padStart(9)} | ${fmt(pd.queryMs).padStart(9)} | ${fmt(df.queryMs).padStart(9)} | ok       |`,
       );
     } catch (e) {
       console.log(
@@ -161,7 +174,16 @@ async function main() {
     }
   }
 
-  console.log('\nEach number = full child process (boot + import + read + query).');
+  console.log('\nPrimary = queryMs: lib+engine warmed, then read + query + result rows.');
+  console.log('Same warm clock for every side (server / agent reuse model).');
+  if (coldSample.hazel !== undefined) {
+    console.log(
+      `Cold sample (${TESTS[0].name}, spawn→exit): ` +
+        `HF ${fmt(coldSample.hazel)} | SDA ${fmt(coldSample.sda)} | ` +
+        `pandas ${fmt(coldSample.pandas)} | danfo ${fmt(coldSample.danfo)}`,
+    );
+    console.log('Cold one-shot is boot-bound: HF ≈ SDA expected (same Node + DuckDB class).');
+  }
   console.log('SDA = @nshiab/simple-data-analysis (also DuckDB + Parquet).');
   console.log('danfo.js reads the twin CSV; others read Parquet.');
   console.log('Tests:');
@@ -169,73 +191,69 @@ async function main() {
   console.log('');
 }
 
-function runHazelProcess(parquet: string, testName: string): { ms: number; rows: AnyRow[] } {
-  const worker = path.join(__dirname, 'hazel_worker.ts');
-  const r = spawnSync(
-    process.execPath,
-    ['-r', 'ts-node/register/transpile-only', worker, parquet, testName],
-    {
-      encoding: 'utf8',
-      cwd: ROOT,
-      env: { ...process.env, TS_NODE_TRANSPILE_ONLY: '1' },
-      maxBuffer: 32 * 1024 * 1024,
-    },
-  );
+type WorkerResult = { queryMs: number; coldMs: number; rows: AnyRow[] };
+
+/**
+ * Fresh child for isolation. Scored time = worker queryMs (warm).
+ * coldMs = parent wall-clock spawn→exit (secondary / footnote only).
+ */
+function runChild(
+  label: string,
+  command: string,
+  args: string[],
+): WorkerResult {
+  const t0 = process.hrtime.bigint();
+  const r = spawnSync(command, args, {
+    encoding: 'utf8',
+    cwd: ROOT,
+    env: process.env,
+    maxBuffer: 32 * 1024 * 1024,
+  });
+  const coldMs = Number(process.hrtime.bigint() - t0) / 1e6;
   if (r.status !== 0) {
-    throw new Error(`HazelFrame ${testName} failed: ${r.stderr || r.stdout}`);
+    throw new Error(`${label} failed: ${r.stderr || r.stdout}`);
   }
-  return JSON.parse(r.stdout.trim()) as { ms: number; rows: AnyRow[] };
+  const payload = JSON.parse(r.stdout.trim()) as {
+    name?: string;
+    queryMs?: number;
+    rows: AnyRow[];
+    error?: string;
+  };
+  if (payload.error || !Array.isArray(payload.rows) || typeof payload.queryMs !== 'number') {
+    throw new Error(`${label} bad payload: ${r.stdout.trim().slice(0, 280)}`);
+  }
+  return { queryMs: payload.queryMs, coldMs, rows: payload.rows };
 }
 
-function runSdaProcess(parquet: string, testName: string): { ms: number; rows: AnyRow[] } {
-  const worker = path.join(__dirname, 'sda_worker.ts');
-  const r = spawnSync(
-    process.execPath,
-    ['-r', 'ts-node/register/transpile-only', worker, parquet, testName],
-    {
-      encoding: 'utf8',
-      cwd: ROOT,
-      env: { ...process.env, TS_NODE_TRANSPILE_ONLY: '1' },
-      maxBuffer: 32 * 1024 * 1024,
-    },
-  );
-  if (r.status !== 0) {
-    throw new Error(`SDA ${testName} failed: ${r.stderr || r.stdout}`);
-  }
-  return JSON.parse(r.stdout.trim()) as { ms: number; rows: AnyRow[] };
+function runHazelProcess(parquet: string, testName: string): WorkerResult {
+  return runChild('HazelFrame', process.execPath, [
+    path.join(__dirname, 'hazel_worker.js'),
+    parquet,
+    testName,
+  ]);
 }
 
-function runPandasProcess(parquet: string, testName: string): { ms: number; rows: AnyRow[] } {
+function runSdaProcess(parquet: string, testName: string): WorkerResult {
+  return runChild('SDA', process.execPath, [
+    path.join(__dirname, 'sda_worker.js'),
+    parquet,
+    testName,
+  ]);
+}
+
+function runPandasProcess(parquet: string, testName: string): WorkerResult {
   const py = fs.existsSync(path.join(ROOT, '.venv', 'bin', 'python3'))
     ? path.join(ROOT, '.venv', 'bin', 'python3')
     : 'python3';
-  const script = path.join(ROOT, 'python', 'pandas_bench.py');
-  const r = spawnSync(py, [script, parquet, testName], {
-    encoding: 'utf8',
-    maxBuffer: 32 * 1024 * 1024,
-  });
-  if (r.status !== 0) {
-    throw new Error(`pandas ${testName} failed: ${r.stderr || r.stdout}`);
-  }
-  return JSON.parse(r.stdout.trim()) as { ms: number; rows: AnyRow[] };
+  return runChild('pandas', py, [path.join(ROOT, 'python', 'pandas_bench.py'), parquet, testName]);
 }
 
-function runDanfoProcess(csv: string, testName: string): { ms: number; rows: AnyRow[] } {
-  const worker = path.join(__dirname, 'danfo_worker.ts');
-  const r = spawnSync(
-    process.execPath,
-    ['-r', 'ts-node/register/transpile-only', worker, csv, testName],
-    {
-      encoding: 'utf8',
-      cwd: ROOT,
-      env: { ...process.env, TS_NODE_TRANSPILE_ONLY: '1' },
-      maxBuffer: 32 * 1024 * 1024,
-    },
-  );
-  if (r.status !== 0) {
-    throw new Error(`danfo.js ${testName} failed: ${r.stderr || r.stdout}`);
-  }
-  return JSON.parse(r.stdout.trim()) as { ms: number; rows: AnyRow[] };
+function runDanfoProcess(csv: string, testName: string): WorkerResult {
+  return runChild('danfo.js', process.execPath, [
+    path.join(__dirname, 'danfo_worker.js'),
+    csv,
+    testName,
+  ]);
 }
 
 function sumBy<T>(
