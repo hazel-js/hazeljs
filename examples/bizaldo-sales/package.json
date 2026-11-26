@@ -2,12 +2,12 @@
   "name": "bizaldo-sales-frame-example",
   "version": "1.0.0",
   "private": true,
-  "description": "Bizaldo sales analytics demo for @hazeljs/frame",
-  "main": "dist/run-offline.js",
+  "description": "Simple Bizaldo sales example for @hazeljs/frame (pandas-style)",
   "scripts": {
-    "build": "tsc",
-    "start": "npm run build && node dist/run-offline.js",
-    "dev": "ts-node src/run-offline.ts"
+    "start": "ts-node src/example.ts",
+    "example": "ts-node src/example.ts",
+    "agent": "ts-node src/agent-offline.ts",
+    "build": "tsc"
   },
   "dependencies": {
     "@hazeljs/agent": "file:../../packages/agent",

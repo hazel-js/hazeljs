@@ -24,18 +24,21 @@ const sales = [
   { storeId: 'MAL', status: 'pending', currency: 'SEK', amountOre: 9000n },
 ];
 
-const query = frame(sales)
+const topStores = await frame(sales)
   .filter('status', 'eq', 'completed')
   .filter('currency', 'eq', 'SEK')
   .groupBy('storeId')
   .aggregate({ grossSalesOre: sum('amountOre') })
   .sortBy('grossSalesOre', 'desc')
   .thenBy('storeId', 'asc')
-  .limit(5);
+  .limit(5)
+  .toRows();
 
-const rows = await query.toRows();
 // [{ storeId: 'STH', grossSalesOre: 6000n }, { storeId: 'MAL', grossSalesOre: 2300n }]
 ```
+
+Same idea as pandas `filter → groupby → sum → sort → head`.
+Runnable walkthrough: [`examples/bizaldo-sales`](../../examples/bizaldo-sales).
 
 ## CSV and Parquet
 
@@ -149,12 +152,10 @@ Pinned and tested: `@duckdb/node-api@2.0.1-r.1` on Node 23 / darwin-arm64. Monor
 cd benchmarks/frame
 npm install
 python3 -m venv .venv && .venv/bin/pip install pandas pyarrow
-npm run generate:smoke   # or: npm run generate
-npm run bench:smoke
-npm run bench:full
+npm start                # HazelFrame vs pandas on 100k rows
 ```
 
-Large generated datasets stay under `benchmarks/frame/data/` (gitignored). Summaries: `benchmarks/frame/results/*-summary.md`.
+See [`benchmarks/frame`](../../benchmarks/frame) for details.
 
 ## Scripts
 

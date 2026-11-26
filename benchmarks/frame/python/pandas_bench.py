@@ -1,0 +1,104 @@
+#!/usr/bin/env python3
+"""
+pandas side — one test per process (same model as HazelFrame Node worker).
+
+Timed from process start: import → read Parquet → query → print JSON.
+
+  python pandas_bench.py <parquet> <test_name>
+"""
+
+import json
+import sys
+import time
+
+# Clock starts before imports so process cost matches the Node worker.
+T0 = time.perf_counter()
+
+import pandas as pd  # noqa: E402
+
+
+def top5_stores(df):
+    return (
+        df[(df.status == "completed") & (df.currency == "SEK")]
+        .groupby("storeId", as_index=False)["amountOre"]
+        .sum()
+        .rename(columns={"amountOre": "gross"})
+        .sort_values(["gross", "storeId"], ascending=[False, True])
+        .head(5)
+    )
+
+
+def currency_totals(df):
+    return (
+        df[df.status == "completed"]
+        .groupby("currency", as_index=False)["amountOre"]
+        .sum()
+        .rename(columns={"amountOre": "gross"})
+        .sort_values(["gross", "currency"], ascending=[False, True])
+    )
+
+
+def status_counts(df):
+    return (
+        df.groupby("status", as_index=False)
+        .size()
+        .rename(columns={"size": "n"})
+        .sort_values("status")
+    )
+
+
+def pending_count(df):
+    return pd.DataFrame({"count": [(df.status == "pending").sum()]})
+
+
+def high_value_filter(df):
+    return (
+        df[(df.status == "completed") & (df.amountOre >= 40000)]
+        .sort_values(["amountOre", "storeId"], ascending=[False, True])
+        .head(10)[["storeId", "amountOre"]]
+    )
+
+
+TESTS = {
+    "top5_stores": top5_stores,
+    "currency_totals": currency_totals,
+    "status_counts": status_counts,
+    "pending_count": pending_count,
+    "high_value_filter": high_value_filter,
+}
+
+
+def rows_from(name, frame):
+    if name == "pending_count":
+        return [{"count": int(frame.iloc[0]["count"])}]
+    if name in ("top5_stores", "currency_totals"):
+        key = "storeId" if "storeId" in frame.columns else "currency"
+        return [
+            {key: str(getattr(r, key)), "gross": int(r.gross)}
+            for r in frame.itertuples(index=False)
+        ]
+    if name == "status_counts":
+        return [
+            {"status": str(r.status), "n": int(r.n)}
+            for r in frame.itertuples(index=False)
+        ]
+    return [
+        {"storeId": str(r.storeId), "amountOre": int(r.amountOre)}
+        for r in frame.itertuples(index=False)
+    ]
+
+
+def main():
+    path, name = sys.argv[1], sys.argv[2]
+    if name not in TESTS:
+        print(json.dumps({"error": f"unknown test {name}"}))
+        sys.exit(2)
+
+    df = pd.read_parquet(path)
+    out = TESTS[name](df)
+    ms = (time.perf_counter() - T0) * 1000
+    print(json.dumps({"name": name, "ms": ms, "rows": rows_from(name, out)}))
+
+
+if __name__ == "__main__":
+    main()

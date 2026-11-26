@@ -2,18 +2,18 @@
   "name": "hazeljs-frame-benchmarks",
   "version": "1.0.0",
   "private": true,
-  "description": "Correctness-checked performance comparison for @hazeljs/frame",
+  "description": "HazelFrame vs SDA vs pandas vs danfo.js benchmark",
   "scripts": {
-    "generate": "ts-node src/generate.ts",
-    "generate:smoke": "ts-node src/generate.ts --sizes 100000",
-    "bench:smoke": "ts-node src/run.ts --mode smoke",
-    "bench:full": "ts-node src/run.ts --mode full",
-    "report": "ts-node src/report.ts"
+    "start": "ts-node --transpile-only src/bench.ts",
+    "bench": "ts-node --transpile-only src/bench.ts",
+    "bench:full": "ts-node --transpile-only src/generate.ts && ts-node --transpile-only src/run.ts --mode full"
   },
   "dependencies": {
     "@duckdb/node-api": "2.0.1-r.1",
     "@hazeljs/frame": "file:../../packages/frame",
-    "arquero": "^8.0.3"
+    "@nshiab/simple-data-analysis": "^6.0.10",
+    "arquero": "^8.0.3",
+    "danfojs-node": "^1.1.2"
   },
   "devDependencies": {
     "@types/node": "^20.19.39",

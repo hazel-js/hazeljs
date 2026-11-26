@@ -1,6 +1,6 @@
 /**
- * Offline Bizaldo demo — no LLM key required.
- * Invokes the registered @Tool handler directly with a checked-in payload.
+ * Optional advanced demo: same top-stores answer via a HazelJS @Tool.
+ * No LLM key — calls the tool handler directly.
  */
 
 import { AgentRuntime } from '@hazeljs/agent';
@@ -15,48 +15,32 @@ async function main(): Promise<void> {
   const fluentRows = await buildTopStoresQuery(SALES).toRows();
 
   const registry = new DatasetRegistry();
-  const source = frame(SALES)._source;
   registry.register({
     id: 'bizaldo-sales',
-    source,
+    source: frame(SALES)._source,
     allowedColumns: ['merchantId', 'storeId', 'status', 'currency', 'amountOre', 'soldAt'],
     scope: { column: 'merchantId', value: 'bizaldo' },
   });
 
   const agent = new BizaldoSalesAgent(registry);
   const runtime = new AgentRuntime({ defaultMaxSteps: 1 });
-  // Demonstrate the real Agent OS registration path (tool still invoked offline below).
   runtime.registerAgent(BizaldoSalesAgent as unknown as new (...args: unknown[]) => unknown);
   runtime.registerAgentInstance('bizaldo-sales-agent', agent);
 
-  const payloadPath = path.join(__dirname, '..', 'payloads', 'top-stores-last-week.json');
-  const payload = JSON.parse(fs.readFileSync(payloadPath, 'utf8')) as {
-    datasetId: string;
-    plan: unknown;
-  };
+  const payload = JSON.parse(
+    fs.readFileSync(path.join(__dirname, '..', 'payloads', 'top-stores-last-week.json'), 'utf8'),
+  ) as { datasetId: string; plan: unknown };
 
-  // Offline: call the tool method directly (no LLM).
-  const toolResult = await agent.query_sales(payload);
-  const toolRows = decodeAgentRows(toolResult);
+  const toolRows = decodeAgentRows(await agent.query_sales(payload));
 
   const same =
     JSON.stringify(fluentRows, (_, v) => (typeof v === 'bigint' ? v.toString() : v)) ===
     JSON.stringify(toolRows, (_, v) => (typeof v === 'bigint' ? v.toString() : v));
 
-  console.log('Reference question: Which five stores collected the most in completed SEK sales last week?');
-  console.log('Fluent API rows:', fluentRows);
-  console.log('Tool rows:      ', toolRows);
-  console.log('Expected:       ', EXPECTED_TOP5);
-  console.log('Fluent === Tool:', same);
-  console.log('Matches expected:', deepEq(fluentRows, EXPECTED_TOP5));
-  console.log('Normalized plan ops:', (toolResult.normalizedPlan as { ops: unknown[] }).ops?.length);
-
-  if (!same || !deepEq(fluentRows, EXPECTED_TOP5)) {
-    process.exitCode = 1;
-    console.error('FAIL: results did not match.');
-  } else {
-    console.log('OK');
-  }
+  console.log('Fluent:', fluentRows);
+  console.log('Tool:  ', toolRows);
+  console.log('Match: ', same && deepEq(fluentRows, EXPECTED_TOP5) ? 'OK' : 'FAIL');
+  if (!same || !deepEq(fluentRows, EXPECTED_TOP5)) process.exitCode = 1;
 }
 
 function deepEq(a: unknown, b: unknown): boolean {

@@ -1,32 +1,44 @@
-# HazelFrame benchmarks
+# HazelFrame vs SDA vs pandas vs danfo.js
 
-Correctness-checked comparison of:
+Same five queries. Same data. Results must match.
 
-- **hazelframe** — `@hazeljs/frame` (DuckDB Neo)
-- **duckdb-direct** — same `@duckdb/node-api` binding without the wrapper
-- **arquero** — idiomatic table pipeline (Parquet decoded via DuckDB → JS)
-- **pandas** — idiomatic vectorized Python (venv)
-
-## Commands (Apple Silicon)
+## Setup (once)
 
 ```bash
 cd benchmarks/frame
 npm install
 python3 -m venv .venv && .venv/bin/pip install pandas pyarrow
-
-# Smoke (100k)
-npm run generate:smoke
-npm run bench:smoke
-
-# Full matrix (100k / 1M / 10M)
-npm run generate
-npm run bench:full
 ```
 
-## Notes
+## Run
 
-- Fixtures use seed `0x5eedf00d`, realistic store skew, mixed currencies/statuses, nullable measures, UTC timestamps, deterministic ties.
-- Expected top-5 results are computed independently at generation time and verified before timing ratios.
-- Peak RSS uses Node `process.memoryUsage().rss` (**bytes** on macOS) and Python `resource.ru_maxrss` (bytes on darwin; ×1024 on Linux).
-- In-process warm shared DuckDB instances can make wrapper timings look faster than a cold direct baseline; treat ratios as directional and prefer fresh-process methodology for publication numbers.
-- Generated data under `data/` is gitignored.
+```bash
+npm start              # 100k rows
+npm start -- 1000000
+npm start -- 10000000
+```
+
+## Timing model (justifiable)
+
+Every scored run is a **fresh process** on each side:
+
+| Side | Process | Read | Engine |
+| --- | --- | --- | --- |
+| HazelFrame | new Node (`src/hazel_worker.ts`) | Parquet | DuckDB |
+| SDA | new Node (`src/sda_worker.ts`) | Parquet | DuckDB (`@nshiab/simple-data-analysis`) |
+| pandas | new Python (`python/pandas_bench.py`) | Parquet | pandas / pyarrow |
+| danfo.js | new Node (`src/danfo_worker.ts`) | twin CSV | JS in-memory |
+
+Each number includes: **boot → import → read → query**.
+
+danfojs-node has no Parquet reader, so it uses the twin CSV generated alongside the Parquet file (identical rows). The other three read Parquet.
+
+SDA is the closest TypeScript peer: same DuckDB engine class, different fluent API. That column shows API/wrapper overhead vs HazelFrame, not a different engine.
+
+## Tests
+
+1. `top5_stores`  
+2. `currency_totals`  
+3. `status_counts`  
+4. `pending_count`  
+5. `high_value_filter`  
