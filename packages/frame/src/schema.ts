@@ -23,6 +23,10 @@ export type FrameSchema = ReadonlyArray<ColumnDef>;
 
 export type SchemaMap = Record<string, ColumnKind>;
 
+export function hasColumn(schema: SchemaMap, name: string): boolean {
+  return Object.prototype.hasOwnProperty.call(schema, name);
+}
+
 export type RowOf<S extends SchemaMap> = {
   [K in keyof S]: ValueForKind<S[K]> | null;
 };
@@ -40,6 +44,11 @@ export type ValueForKind<K extends ColumnKind> = K extends 'string'
           : never;
 
 export type NumericKinds = 'number' | 'bigint';
+
+/** Columns declared as number. Untyped sources are validated against their schema at runtime. */
+export type NumberColumnNames<S extends SchemaMap> = string extends keyof S
+  ? string
+  : { [K in keyof S]-?: S[K] extends 'number' ? K : never }[keyof S] & string;
 
 export type ComparableKinds = ColumnKind;
 

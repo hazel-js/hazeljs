@@ -37,11 +37,9 @@ export function encodeJsonValue(value: unknown): unknown {
   if (value instanceof Date) return value.toISOString();
   if (Array.isArray(value)) return value.map(encodeJsonValue);
   if (value && typeof value === 'object') {
-    const out: Record<string, unknown> = {};
-    for (const [k, v] of Object.entries(value)) {
-      out[k] = encodeJsonValue(v);
-    }
-    return out;
+    return Object.fromEntries(
+      Object.entries(value).map(([key, cell]) => [key, encodeJsonValue(cell)])
+    );
   }
   return value;
 }
@@ -51,11 +49,9 @@ export function decodeJsonValue(value: unknown): unknown {
   if (isBigIntJson(value)) return decodeBigInt(value);
   if (Array.isArray(value)) return value.map(decodeJsonValue);
   if (value && typeof value === 'object') {
-    const out: Record<string, unknown> = {};
-    for (const [k, v] of Object.entries(value)) {
-      out[k] = decodeJsonValue(v);
-    }
-    return out;
+    return Object.fromEntries(
+      Object.entries(value).map(([key, cell]) => [key, decodeJsonValue(cell)])
+    );
   }
   return value;
 }

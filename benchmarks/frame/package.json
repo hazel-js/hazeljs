@@ -4,9 +4,14 @@
   "private": true,
   "description": "HazelFrame vs SDA vs pandas vs danfo.js benchmark",
   "scripts": {
-    "start": "ts-node --transpile-only src/bench.ts",
-    "bench": "ts-node --transpile-only src/bench.ts",
-    "bench:full": "ts-node --transpile-only src/generate.ts && ts-node --transpile-only src/run.ts --mode full"
+    "build": "tsc -p tsconfig.json",
+    "prestart": "npm run build",
+    "start": "node dist/bench.js",
+    "bench": "npm start --",
+    "example:students": "npm run build && node dist/students.js",
+    "notebook:students": "npm run build && node dist/students.js --interactive",
+    "notebook:ui": "npm --prefix ../.. run build --workspace=@hazeljs/notebook && node ../../packages/notebook/dist/cli.js students.hnb.json",
+    "bench:full": "npm run build && node dist/generate.js && node dist/run.js --mode full"
   },
   "dependencies": {
     "@duckdb/node-api": "2.0.1-r.1",
@@ -17,7 +22,6 @@
   },
   "devDependencies": {
     "@types/node": "^20.19.39",
-    "ts-node": "^10.9.2",
     "typescript": "^5.9.3"
   },
   "engines": {

@@ -1,0 +1,10 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "rootDir": ".",
+    "outDir": "./dist",
+    "noEmit": false,
+    "noEmitOnError": true
+  },
+  "include": ["jest.config.ts", "tests/conformance-reporter.ts", "tests/global-setup.ts"]
+}

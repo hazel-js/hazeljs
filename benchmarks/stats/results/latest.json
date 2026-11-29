@@ -1,0 +1,103 @@
+{
+  "n": 100000,
+  "node": "v23.10.0",
+  "machine": "Apple M3 Max",
+  "arch": "arm64",
+  "measuredAt": "2026-11-28T08:31:01.740Z",
+  "protocol": "warm-median-verified-after-timing",
+  "repetitions": 9,
+  "results": [
+    {
+      "op": "mean_var",
+      "n": 100000,
+      "hazelMedianMs": 0.14629200000001674,
+      "simpleStatisticsMedianMs": 0.23870900000000006,
+      "jStatMedianMs": 0.2103749999999991
+    },
+    {
+      "op": "describe_rich",
+      "n": 100000,
+      "hazelMedianMs": 7.193125000000009
+    },
+    {
+      "op": "ttest_welch_stat",
+      "n": 100000,
+      "hazelMedianMs": 0.2891670000000204,
+      "simpleStatisticsMedianMs": 0.4534590000000094,
+      "jStatMedianMs": 0.3971659999999986
+    },
+    {
+      "op": "ttest_welch",
+      "n": 100000,
+      "hazelMedianMs": 0.44379200000000196
+    },
+    {
+      "op": "pearson",
+      "n": 100000,
+      "hazelMedianMs": 0.647625000000005
+    },
+    {
+      "op": "ols",
+      "n": 100000,
+      "hazelMedianMs": 33.09716700000001
+    },
+    {
+      "op": "glm_binomial",
+      "n": 10000,
+      "hazelMedianMs": 15.159375000000068
+    },
+    {
+      "op": "anova_one_way",
+      "n": 300000,
+      "settings": {
+        "groupSize": 100000
+      },
+      "hazelMedianMs": 8.50116700000001
+    },
+    {
+      "op": "mann_whitney_u",
+      "n": 10000,
+      "settings": {
+        "groupSize": 5000
+      },
+      "hazelMedianMs": 2.020208000000025
+    },
+    {
+      "op": "shapiro_wilk",
+      "n": 60,
+      "hazelMedianMs": 0.04187500000000455
+    },
+    {
+      "op": "bootstrap_percentile",
+      "n": 1024,
+      "settings": {
+        "nResamples": 199
+      },
+      "hazelMedianMs": 5.295125000000098
+    },
+    {
+      "op": "frame_describe",
+      "n": 100000,
+      "hazelMedianMs": 18.978791,
+      "frameMaterializedMedianMs": 52.34858299999996
+    },
+    {
+      "op": "online_stats",
+      "n": 100000,
+      "hazelMedianMs": 2.102666999999883
+    },
+    {
+      "op": "online_stats_merge",
+      "n": 100000,
+      "settings": {
+        "partitions": 16
+      },
+      "hazelMedianMs": 0.0027079999999841675
+    },
+    {
+      "op": "online_covariance",
+      "n": 100000,
+      "hazelMedianMs": 2.330041000000165
+    }
+  ]
+}

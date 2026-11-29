@@ -2,7 +2,6 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { spawnSync } from 'child_process';
 import { DuckDBInstance } from '@duckdb/node-api';
-import * as aq from 'arquero';
 import { fromParquet, frame, sum } from '@hazeljs/frame';
 
 export type Top5Row = { storeId: string; gross: number };
@@ -105,6 +104,7 @@ export async function runDuckDBDirect(parquet: string): Promise<ContenderResult>
 }
 
 export async function runArquero(parquet: string): Promise<ContenderResult> {
+  const aq = await import('arquero');
   const t0 = process.hrtime.bigint();
   let peak = rssBytes();
   try {
@@ -147,11 +147,12 @@ export async function runArquero(parquet: string): Promise<ContenderResult> {
   }
 }
 
-export function runPandas(parquet: string, pythonScript: string): ContenderResult {
+export function runPandas(parquet: string): ContenderResult {
   const t0 = process.hrtime.bigint();
   const venvPython = path.join(__dirname, '..', '.venv', 'bin', 'python3');
   const python = fs.existsSync(venvPython) ? venvPython : 'python3';
-  const result = spawnSync(python, [pythonScript, parquet], {
+  const script = path.join(__dirname, '..', 'python', 'pandas_bench.py');
+  const result = spawnSync(python, [script, parquet, 'top5_stores'], {
     encoding: 'utf8',
     maxBuffer: 50 * 1024 * 1024,
   });

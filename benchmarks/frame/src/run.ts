@@ -2,10 +2,8 @@
  * Benchmark runner — isolated-process trials with correctness checks.
  */
 
-import { spawnSync } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
-import * as path from 'path';
 import {
   dataPath,
   resultsPath,
@@ -53,43 +51,9 @@ async function runInProcess(
   if (contender === 'duckdb-direct') return runDuckDBDirect(parquet);
   if (contender === 'arquero') return runArquero(parquet);
   if (contender === 'pandas') {
-    return runPandas(parquet, path.join(__dirname, '..', 'python', 'pandas_top5.py'));
+    return runPandas(parquet);
   }
   return { contender, ok: false, error: 'unknown', wallMs: 0 };
-}
-
-function runIsolated(contender: string, parquet: string): ContenderResult {
-  const script = `
-    const { runHazelFrameParquet, runDuckDBDirect, runArquero, runPandas } = require(${JSON.stringify(path.join(__dirname, 'contenders'))});
-    const path = require('path');
-    (async () => {
-      let r;
-      if (${JSON.stringify(contender)} === 'hazelframe') r = await runHazelFrameParquet(${JSON.stringify(parquet)});
-      else if (${JSON.stringify(contender)} === 'duckdb-direct') r = await runDuckDBDirect(${JSON.stringify(parquet)});
-      else if (${JSON.stringify(contender)} === 'arquero') r = await runArquero(${JSON.stringify(parquet)});
-      else r = runPandas(${JSON.stringify(parquet)}, ${JSON.stringify(path.join(__dirname, '..', 'python', 'pandas_top5.py'))});
-      process.stdout.write(JSON.stringify(r));
-    })().catch(e => { process.stdout.write(JSON.stringify({ contender: ${JSON.stringify(contender)}, ok: false, error: String(e), wallMs: 0 })); process.exit(1); });
-  `;
-  const result = spawnSync(process.execPath, ['-e', script, '-r', 'ts-node/register'], {
-    encoding: 'utf8',
-    cwd: path.join(__dirname, '..'),
-    maxBuffer: 50 * 1024 * 1024,
-    env: { ...process.env, TS_NODE_TRANSPILE_ONLY: '1' },
-  });
-  if (!result.stdout) {
-    return {
-      contender,
-      ok: false,
-      error: result.stderr || `exit ${result.status}`,
-      wallMs: 0,
-    };
-  }
-  try {
-    return JSON.parse(result.stdout.trim().split('\n').pop()!) as ContenderResult;
-  } catch {
-    return { contender, ok: false, error: result.stdout + result.stderr, wallMs: 0 };
-  }
 }
 
 async function main(): Promise<void> {
@@ -253,7 +217,7 @@ async function main(): Promise<void> {
   const rawFile = resultsPath('raw', `${mode}-${stamp}.json`);
   fs.writeFileSync(
     rawFile,
-    JSON.stringify({ hardware, mode, trials: allTrials, voidIsolated: typeof runIsolated }, null, 2),
+    JSON.stringify({ hardware, mode, trials: allTrials }, null, 2),
   );
 
   // Summary table

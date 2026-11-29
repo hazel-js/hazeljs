@@ -4,7 +4,7 @@
  */
 
 import type { ColumnKind, SchemaMap } from './schema';
-import { FrameQueryError } from './schema';
+import { FrameQueryError, hasColumn } from './schema';
 
 export const PLAN_VERSION = 1 as const;
 
@@ -28,7 +28,8 @@ export type PlanOp =
   | { type: 'groupBy'; columns: string[] }
   | { type: 'aggregate'; aggregations: Record<string, AggregateExpr> }
   | { type: 'sort'; sorts: Array<{ column: string; direction: SortDirection }> }
-  | { type: 'limit'; count: number };
+  | { type: 'limit'; count: number }
+  | { type: 'slice'; edge: 'head' | 'tail'; count: number };
 
 export type QueryPlan = {
   version: typeof PLAN_VERSION;
@@ -40,6 +41,12 @@ export type SourceBinding =
   | { type: 'records'; rows: Record<string, unknown>[]; schema: SchemaMap }
   | { type: 'csv'; path: string; schema: SchemaMap }
   | { type: 'parquet'; path: string; schema: SchemaMap };
+
+export function assertSliceCount(count: unknown, edge: 'head' | 'tail'): asserts count is number {
+  if (typeof count !== 'number' || !Number.isSafeInteger(count)) {
+    throw new FrameQueryError(`${edge}() count must be a safe integer.`);
+  }
+}
 
 export function literalFromValue(
   value: string | number | boolean | bigint | Date,
@@ -125,54 +132,51 @@ export function appendOp(plan: QueryPlan, op: PlanOp): QueryPlan {
 
 /** Project schema after applying ops (for result typing / agent response). */
 export function resultSchemaOf(plan: QueryPlan): SchemaMap {
-  let schema: SchemaMap = { ...plan.schema };
-  let groupKeys: string[] | null = null;
+  const state: PlanSchemaState = { schema: { ...plan.schema }, groupKeys: [] };
+  return plan.ops.reduce(advancePlanSchema, state).schema;
+}
 
-  for (const op of plan.ops) {
-    switch (op.type) {
-      case 'select': {
-        const next: SchemaMap = {};
-        for (const c of op.columns) {
-          if (!(c in schema)) {
-            throw new FrameQueryError(`Unknown column "${c}" in select.`);
-          }
-          next[c] = schema[c];
-        }
-        schema = next;
-        break;
-      }
-      case 'groupBy':
-        groupKeys = [...op.columns];
-        break;
-      case 'aggregate': {
-        const next: SchemaMap = {};
-        const keys = groupKeys ?? [];
-        for (const k of keys) {
-          if (!(k in schema)) {
-            throw new FrameQueryError(`Unknown group key "${k}".`);
-          }
-          next[k] = schema[k];
-        }
-        for (const [alias, expr] of Object.entries(op.aggregations)) {
-          if (expr.fn === 'count') {
-            next[alias] = 'bigint';
-          } else if (expr.fn === 'sum') {
-            const colKind = schema[expr.column];
-            if (colKind !== 'number' && colKind !== 'bigint') {
-              throw new FrameQueryError(
-                `sum() requires a numeric column; "${expr.column}" is ${colKind}.`
-              );
+type PlanSchemaState = { schema: SchemaMap; groupKeys: string[] };
+
+/** Advance the columns and types visible to the next query operation. */
+export function advancePlanSchema(state: PlanSchemaState, op: PlanOp): PlanSchemaState {
+  const { schema, groupKeys } = state;
+  switch (op.type) {
+    case 'select':
+      return {
+        ...state,
+        schema: Object.fromEntries(
+          op.columns.map((column) => {
+            if (!hasColumn(schema, column)) {
+              throw new FrameQueryError(`Unknown column "${column}" in select.`);
             }
-            next[alias] = colKind;
+            return [column, schema[column]];
+          })
+        ),
+      };
+    case 'groupBy':
+      return { schema, groupKeys: op.columns };
+    case 'aggregate': {
+      const columns = groupKeys.map((column): [string, ColumnKind] => {
+        if (!hasColumn(schema, column)) throw new FrameQueryError(`Unknown group key "${column}".`);
+        return [column, schema[column]];
+      });
+      for (const [alias, expr] of Object.entries(op.aggregations)) {
+        if (expr.fn === 'count') {
+          columns.push([alias, 'bigint']);
+        } else {
+          const kind = schema[expr.column];
+          if (kind !== 'number' && kind !== 'bigint') {
+            throw new FrameQueryError(
+              `sum() requires a numeric column; "${expr.column}" is ${kind}.`
+            );
           }
+          columns.push([alias, kind]);
         }
-        schema = next;
-        groupKeys = null;
-        break;
       }
-      default:
-        break;
+      return { schema: Object.fromEntries(columns), groupKeys: [] };
     }
+    default:
+      return state;
   }
-  return schema;
 }

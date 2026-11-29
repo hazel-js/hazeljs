@@ -4,6 +4,8 @@
 
 export { frame, fromCsv, fromParquet, FrameQuery, FrameQueryGrouped, sum, count } from './frame';
 export type { ColumnKind, ColumnDef, FrameSchema, FrameValue, SchemaMap, RowOf } from './schema';
+export type { NumberColumnNames } from './schema';
+export type { NumericColumnSummary } from './compile/numeric-summary';
 export { FrameSchemaError, FrameQueryError, inferSchemaFromRows, schemaFromDefs } from './schema';
 export type {
   QueryPlan,

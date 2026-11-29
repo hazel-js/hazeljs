@@ -36,6 +36,9 @@ npm run test:bench    # 10/100/1000 durable steps + concurrent + 25 refund cycle
 npm run test:full     # conformance + load benches → results/latest.{json,md}
 ```
 
+The test commands compile the TypeScript Jest config, setup, and reporter into
+`dist/` before the suite runs.
+
 After a run, open the narrative report:
 
 ```bash

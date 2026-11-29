@@ -5,15 +5,15 @@
 
 import { encodeJsonValue, decodeJsonValue } from './serialize/bigint-json';
 import { executePlan, type ExecuteOptions, type ExecuteResult } from './engine/duckdb-engine';
-import { literalFromValue, type QueryPlan, type SourceBinding } from './plan';
+import { literalFromValue, type PlanOp, type QueryPlan, type SourceBinding } from './plan';
 import type { FrameValue, SchemaMap } from './schema';
-import { FrameQueryError } from './schema';
+import { FrameQueryError, hasColumn } from './schema';
 import { deserializePlan, planToJson } from './serialize/plan-codec';
 
 export type RegisteredDataset = {
   id: string;
   source: SourceBinding;
-  /** Columns the caller may reference (after tenant projection). */
+  /** Source columns visible to the caller after host scoping. */
   allowedColumns: string[];
   /** Optional pre-applied merchant/tenant filter injected by the host. */
   scope?: {
@@ -30,6 +30,7 @@ export type QueryToolRequest = {
 export type QueryToolResponse = {
   schema: SchemaMap;
   rows: Record<string, unknown>[];
+  /** Caller-visible plan with the row limit applied. */
   normalizedPlan: unknown;
 };
 
@@ -73,13 +74,29 @@ export async function runRegisteredQuery(
   }
 
   const plan = deserializePlan(request.plan);
-  assertPlanColumnsAllowed(plan, dataset);
-
-  const scopedPlan = applyScope(plan, dataset);
+  const allowedSchema = registeredSchema(dataset);
+  for (const [column, kind] of Object.entries(plan.schema)) {
+    if (!hasColumn(allowedSchema, column)) {
+      throw new FrameQueryError(`Inaccessible column "${column}".`);
+    }
+    if (allowedSchema[column] !== kind) {
+      throw new FrameQueryError(`Column "${column}" does not match its registered type.`);
+    }
+  }
   const outputLimit = options.outputLimit ?? 100;
-  const limitedPlan = enforceOutputLimit(scopedPlan, outputLimit);
+  const visiblePlan = enforceOutputLimit({ ...plan, schema: allowedSchema }, outputLimit);
+  // Only the host filter may reference columns outside the visible schema.
+  const scopedPlan: QueryPlan = {
+    version: plan.version,
+    schema: dataset.source.schema,
+    ops: [
+      ...scopeOperations(dataset),
+      { type: 'select', columns: Object.keys(allowedSchema) },
+      ...visiblePlan.ops,
+    ],
+  };
 
-  const result: ExecuteResult = await executePlan(limitedPlan, dataset.source, {
+  const result: ExecuteResult = await executePlan(scopedPlan, dataset.source, {
     ...options,
     maxRows: outputLimit,
     timeoutMs: options.timeoutMs ?? 30_000,
@@ -87,73 +104,41 @@ export async function runRegisteredQuery(
     threads: options.threads ?? 2,
   });
 
+  const columns = Object.keys(result.schema);
+  const rows = result.rows.map((row) =>
+    Object.fromEntries(
+      columns.map((column) => [
+        column,
+        Object.prototype.hasOwnProperty.call(row, column) ? row[column] : null,
+      ])
+    )
+  );
   return {
     schema: result.schema,
-    rows: encodeJsonValue(result.rows) as Record<string, unknown>[],
-    normalizedPlan: planToJson(limitedPlan),
+    rows: encodeJsonValue(rows) as Record<string, unknown>[],
+    normalizedPlan: planToJson(visiblePlan),
   };
 }
 
-function assertPlanColumnsAllowed(plan: QueryPlan, dataset: RegisteredDataset): void {
+function registeredSchema(dataset: RegisteredDataset): SchemaMap {
   const allowed = new Set(dataset.allowedColumns);
-
-  for (const col of Object.keys(plan.schema)) {
-    if (!allowed.has(col)) {
-      throw new FrameQueryError(`Inaccessible column "${col}".`);
-    }
+  const entries = Object.entries(dataset.source.schema);
+  if (new Set(entries.map(([column]) => column.toLowerCase())).size !== entries.length) {
+    throw new FrameQueryError('Registered source column names must be unique ignoring case.');
   }
-
-  for (const op of plan.ops) {
-    if (op.type === 'select' || op.type === 'groupBy') {
-      for (const c of op.columns) {
-        if (!allowed.has(c)) throw new FrameQueryError(`Inaccessible column "${c}".`);
-      }
-    }
-    if (op.type === 'filter') {
-      if (!allowed.has(op.column)) {
-        throw new FrameQueryError(`Inaccessible column "${op.column}".`);
-      }
-    }
-    if (op.type === 'aggregate') {
-      for (const expr of Object.values(op.aggregations)) {
-        if (expr.fn === 'sum' && !allowed.has(expr.column)) {
-          throw new FrameQueryError(`Inaccessible column "${expr.column}".`);
-        }
-        if (expr.fn === 'count' && expr.column && !allowed.has(expr.column)) {
-          throw new FrameQueryError(`Inaccessible column "${expr.column}".`);
-        }
-      }
-    }
-    // sort columns may be aggregate aliases — only enforce when present in source schema
-    if (op.type === 'sort') {
-      for (const s of op.sorts) {
-        if (s.column in dataset.source.schema && !allowed.has(s.column)) {
-          throw new FrameQueryError(`Inaccessible column "${s.column}".`);
-        }
-      }
-    }
-  }
+  const visible = entries.filter(([column]) => allowed.has(column));
+  if (visible.length === 0) throw new FrameQueryError('Dataset has no accessible columns.');
+  return Object.fromEntries(visible);
 }
 
-function applyScope(plan: QueryPlan, dataset: RegisteredDataset): QueryPlan {
-  if (!dataset.scope) {
-    return {
-      version: plan.version,
-      schema: { ...dataset.source.schema },
-      ops: [...plan.ops],
-    };
-  }
+function scopeOperations(dataset: RegisteredDataset): PlanOp[] {
+  if (!dataset.scope) return [];
   const { column, value } = dataset.scope;
-  if (!(column in dataset.source.schema)) {
+  if (!hasColumn(dataset.source.schema, column)) {
     throw new FrameQueryError(`Scope column "${column}" not in dataset schema.`);
   }
-  const kind = dataset.source.schema[column];
-  const literal = literalFromValue(value as never, kind);
-  return {
-    version: plan.version,
-    schema: { ...dataset.source.schema },
-    ops: [{ type: 'filter', column, op: 'eq', literal }, ...plan.ops],
-  };
+  const literal = literalFromValue(value, dataset.source.schema[column]);
+  return [{ type: 'filter', column, op: 'eq', literal }];
 }
 
 function enforceOutputLimit(plan: QueryPlan, outputLimit: number): QueryPlan {

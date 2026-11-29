@@ -1,0 +1,82 @@
+{
+  "name": "@hazeljs/stats",
+  "version": "2.2.0",
+  "description": "High-performance statistical computing for TypeScript",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./distributions": {
+      "types": "./dist/distributions/index.d.ts",
+      "default": "./dist/distributions/index.js"
+    },
+    "./tests": {
+      "types": "./dist/hypothesis/index.d.ts",
+      "default": "./dist/hypothesis/index.js"
+    },
+    "./frame": {
+      "types": "./dist/frame.d.ts",
+      "default": "./dist/frame.js"
+    }
+  },
+  "files": [
+    "dist",
+    "docs/adr",
+    "CHANGELOG.md"
+  ],
+  "scripts": {
+    "build": "tsc --skipLibCheck",
+    "test": "jest --coverage --maxWorkers=1",
+    "lint": "eslint \"src/**/*.ts\"",
+    "lint:fix": "eslint \"src/**/*.ts\" --fix",
+    "clean": "rm -rf dist"
+  },
+  "dependencies": {
+    "@hazeljs/numeric": "2.2.0"
+  },
+  "peerDependencies": {
+    "@hazeljs/frame": "^2.2.0"
+  },
+  "peerDependenciesMeta": {
+    "@hazeljs/frame": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@types/node": "^20.19.39",
+    "@typescript-eslint/eslint-plugin": "^8.58.0",
+    "@typescript-eslint/parser": "^8.58.0",
+    "eslint": "^8.57.1",
+    "jest": "^29.7.0",
+    "ts-jest": "^29.4.9",
+    "typescript": "^6.0.3"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/hazel-js/hazeljs",
+    "directory": "packages/stats"
+  },
+  "keywords": [
+    "hazeljs",
+    "stats",
+    "statistics",
+    "hypothesis-testing",
+    "distributions",
+    "scipy"
+  ],
+  "author": "Muhammad Arslan <muhammad.arslan@hazeljs.ai>",
+  "license": "Apache-2.0",
+  "bugs": {
+    "url": "https://github.com/hazel-js/hazeljs/issues"
+  },
+  "homepage": "https://hazeljs.ai",
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

@@ -6,9 +6,12 @@
 import { DuckDBConnection, DuckDBInstance, timestampValueFromDate } from '@duckdb/node-api';
 import type { DuckDBAppender } from '@duckdb/node-api';
 import { compilePlan, createTableDdl, quoteIdent, sourceRelationSql } from '../compile/duckdb-sql';
+import type { CompiledQuery } from '../compile/duckdb-sql';
+import { compileNumericSummary } from '../compile/numeric-summary';
+import type { NumericColumnSummary } from '../compile/numeric-summary';
 import type { QueryPlan, SourceBinding } from '../plan';
 import type { ColumnKind, FrameValue, SchemaMap } from '../schema';
-import { FrameQueryError } from '../schema';
+import { FrameQueryError, hasColumn } from '../schema';
 
 export type ExecuteOptions = {
   maxRows?: number;
@@ -44,10 +47,30 @@ export async function resetEngine(): Promise<void> {
   }
 }
 
-export async function executePlan(
+export function executePlan(
   plan: QueryPlan,
   source: SourceBinding,
   options: ExecuteOptions = {}
+): Promise<ExecuteResult> {
+  return runQuery(source, options, (sourceSql) => compilePlan(plan, sourceSql));
+}
+
+export async function summarizeNumericColumn(
+  plan: QueryPlan,
+  source: SourceBinding,
+  column: string,
+  options: Omit<ExecuteOptions, 'maxRows'> = {}
+): Promise<NumericColumnSummary> {
+  const result = await runQuery(source, { ...options, maxRows: undefined }, (sourceSql) =>
+    compileNumericSummary(plan, sourceSql, column)
+  );
+  return result.rows[0] as NumericColumnSummary;
+}
+
+async function runQuery(
+  source: SourceBinding,
+  options: ExecuteOptions,
+  compile: (sourceSql: string) => CompiledQuery
 ): Promise<ExecuteResult> {
   const instance = await getInstance();
   const connection = await instance.connect();
@@ -107,7 +130,7 @@ export async function executePlan(
       });
     }
 
-    const compiled = compilePlan(plan, sourceSql);
+    const compiled = compile(sourceSql);
     const params = compiled.params.map(toDuckParam);
     const reader = await connection.runAndReadAll(compiled.sql, params);
     const rows = materializeRows(reader.getRowsJS(), reader.columnNames(), compiled.resultSchema);
@@ -163,7 +186,10 @@ export async function explainPlan(plan: QueryPlan, source: SourceBinding): Promi
       });
     }
     const compiled = compilePlan(plan, sourceSql);
-    const reader = await connection.runAndReadAll(`EXPLAIN ${compiled.sql}`);
+    const reader = await connection.runAndReadAll(
+      `EXPLAIN ${compiled.sql}`,
+      compiled.params.map(toDuckParam)
+    );
     const rows = reader.getRowsJS();
     return rows.map((r) => r.map(String).join(' ')).join('\n');
   } finally {
@@ -288,15 +314,17 @@ function materializeRows(
   names: string[],
   schema: SchemaMap
 ): Record<string, FrameValue>[] {
+  const kinds = names.map((name) => (hasColumn(schema, name) ? schema[name] : undefined));
   const out: Record<string, FrameValue>[] = [];
   for (const raw of rawRows) {
-    const row: Record<string, FrameValue> = {};
-    for (let i = 0; i < names.length; i++) {
-      const name = names[i];
-      const kind = schema[name] ?? inferKindFromValue(raw[i]);
-      row[name] = convertCell(raw[i], kind);
-    }
-    out.push(row);
+    out.push(
+      Object.fromEntries(
+        names.map((name, i) => {
+          const kind = kinds[i] ?? inferKindFromValue(raw[i]);
+          return [name, convertCell(raw[i], kind)];
+        })
+      )
+    );
   }
   return out;
 }

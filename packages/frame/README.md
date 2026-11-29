@@ -31,7 +31,7 @@ const topStores = await frame(sales)
   .aggregate({ grossSalesOre: sum('amountOre') })
   .sortBy('grossSalesOre', 'desc')
   .thenBy('storeId', 'asc')
-  .limit(5)
+  .head()
   .toRows();
 
 // [{ storeId: 'STH', grossSalesOre: 6000n }, { storeId: 'MAL', grossSalesOre: 2300n }]
@@ -39,6 +39,30 @@ const topStores = await frame(sales)
 
 Same idea as pandas `filter → groupby → sum → sort → head`.
 Runnable walkthrough: [`examples/bizaldo-sales`](../../examples/bizaldo-sales).
+
+## Select the first or last rows
+
+```ts
+import { frame } from '@hazeljs/frame';
+
+const orders = frame([
+  { id: 3, total: 50 },
+  { id: 1, total: 10 },
+  { id: 2, total: 20 },
+]).sortBy('id');
+
+const first = await orders.head(2).toRows(); // ids 1, 2
+const last = await orders.tail(2).toRows();  // ids 2, 3
+const skipFirst = await orders.tail(-1).toRows(); // ids 2, 3
+const skipLast = await orders.head(-1).toRows();  // ids 1, 2
+```
+
+Both methods default to five rows. Zero returns an empty result. A negative
+count drops that many rows from the opposite end. Slicing follows query call
+order, and `tail()` keeps the order of the selected rows. Use `.sortBy()` and
+`.thenBy()` with a tie-breaker for deterministic results after grouping or when
+the order matters. A positive `tail()` and negative `head()` may scan the full
+input to the slice in DuckDB.
 
 ## CSV and Parquet
 
@@ -79,18 +103,23 @@ File-backed queries let DuckDB scan the source; only the final result is materia
 
 ## Supported operations (v1)
 
-| Op | Notes |
-| --- | --- |
-| `select(...cols)` | Column projection |
-| `filter(col, op, value?)` | `eq`, `neq`, `lt`, `lte`, `gt`, `gte`, `isNull`, `isNotNull` |
-| `groupBy(...cols)` | Followed by `aggregate` |
+| Op                                 | Notes                                                                         |
+| ---------------------------------- | ----------------------------------------------------------------------------- |
+| `select(...cols)`                  | Column projection                                                             |
+| `filter(col, op, value?)`          | `eq`, `neq`, `lt`, `lte`, `gt`, `gte`, `isNull`, `isNotNull`                  |
+| `groupBy(...cols)`                 | Followed by `aggregate`                                                       |
 | `aggregate({ alias: sum\|count })` | `sum` over `number`/`bigint`; `count` counts rows even when measures are null |
-| `sortBy` / `thenBy` | Multi-column sort |
-| `limit(n)` | Applied in call order (limit-before-filter ≠ limit-after-filter) |
-| `toRows()` | Async materialization |
-| `toPlan()` / `serialize()` | Immutable plan for agent transport |
+| `sortBy` / `thenBy`                | Multi-column sort                                                             |
+| `limit(n)`                         | Applied in call order (limit-before-filter ≠ limit-after-filter)              |
+| `head(n = 5)` / `tail(n = 5)`      | Select the first or last rows in query order. Negative counts drop rows from the opposite end. |
+| `toRows()`                         | Async materialization                                                         |
+| `summarizeNumericColumn(col)`      | Computes one aggregate row for a `number` column in DuckDB                    |
+| `toPlan()` / `serialize()`         | Immutable plan for agent transport                                            |
 
 Builders return **new** immutable queries (safe branching).
+
+For the full Stats descriptive result and missing-value policies, use the
+[Stats Frame adapters](../stats/README.md#frame-queries).
 
 ## Type conventions
 
@@ -102,7 +131,9 @@ Builders return **new** immutable queries (safe branching).
 
 ## Agent payload
 
-Host apps register datasets and apply merchant scope **before** the agent plan runs:
+Host apps register datasets with an allowlist of source columns. Frame applies
+merchant scope and projects the allowed columns before running the agent plan.
+The response includes the caller-visible plan and its row limit.
 
 ```ts
 import {

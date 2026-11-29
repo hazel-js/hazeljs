@@ -4,11 +4,12 @@
   "private": true,
   "description": "HazelJS Agent OS conformance — small hazeld app + Jest (not published)",
   "scripts": {
-    "test": "jest --runInBand --testPathPattern=tests/",
-    "test:smoke": "jest --runInBand --testPathPattern='baseline|integrity|durable-steps.smoke'",
-    "test:crash": "jest --runInBand --testPathPattern=crash",
-    "test:bench": "jest --runInBand --testPathPattern='durable-steps\\.(smoke|load)|refund-load'",
-    "test:full": "jest --runInBand",
+    "test": "npm run test:runner -- --testPathPattern=tests/",
+    "test:smoke": "npm run test:runner -- --testPathPattern='baseline|integrity|durable-steps.smoke'",
+    "test:crash": "npm run test:runner -- --testPathPattern=crash",
+    "test:bench": "npm run test:runner -- --testPathPattern='durable-steps\\.(smoke|load)|refund-load'",
+    "test:full": "npm run test:runner",
+    "test:runner": "tsc -p tsconfig.tools.json && jest --config dist/jest.config.js --runInBand",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {

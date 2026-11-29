@@ -4,11 +4,19 @@
  */
 
 import { count, sum } from './aggregates';
-import { executePlan, explainPlan, type ExecuteOptions } from './engine/duckdb-engine';
+import type { NumericColumnSummary } from './compile/numeric-summary';
+import {
+  executePlan,
+  explainPlan,
+  summarizeNumericColumn,
+  type ExecuteOptions,
+} from './engine/duckdb-engine';
 import {
   PLAN_VERSION,
+  assertSliceCount,
   clonePlan,
   literalFromValue,
+  resultSchemaOf,
   type CompareOp,
   type FilterOp,
   type NullCheckOp,
@@ -16,7 +24,15 @@ import {
   type SortDirection,
   type SourceBinding,
 } from './plan';
-import type { ColumnKind, FrameSchema, FrameValue, NumericKinds, RowOf, SchemaMap } from './schema';
+import type {
+  ColumnKind,
+  FrameSchema,
+  FrameValue,
+  NumberColumnNames,
+  NumericKinds,
+  RowOf,
+  SchemaMap,
+} from './schema';
 import { FrameQueryError, FrameSchemaError, inferSchemaFromRows, schemaFromDefs } from './schema';
 import { planToJson, serializePlan } from './serialize/plan-codec';
 
@@ -155,9 +171,29 @@ export class FrameQuery<S extends SchemaMap = SchemaMap> {
     return this.withOp({ type: 'limit', count });
   }
 
+  /** Take the first count rows, or drop the last |count| rows for a negative count. */
+  head(count = 5): FrameQuery<S> {
+    assertSliceCount(count, 'head');
+    return count >= 0 ? this.limit(count) : this.withOp({ type: 'slice', edge: 'head', count });
+  }
+
+  /** Take the last count rows in order, or drop the first |count| rows for a negative count. */
+  tail(count = 5): FrameQuery<S> {
+    assertSliceCount(count, 'tail');
+    return count === 0 ? this.limit(0) : this.withOp({ type: 'slice', edge: 'tail', count });
+  }
+
   async toRows(options?: ExecuteOptions): Promise<Array<RowOf<S>>> {
     const result = await executePlan(this.plan, this.source, options);
     return result.rows as Array<RowOf<S>>;
+  }
+
+  /** Compute one descriptive aggregate row in DuckDB after applying this query's operations. */
+  summarizeNumericColumn(
+    column: NumberColumnNames<S>,
+    options?: Omit<ExecuteOptions, 'maxRows'>
+  ): Promise<NumericColumnSummary> {
+    return summarizeNumericColumn(this.plan, this.source, column, options);
   }
 
   toPlan(): QueryPlan {
@@ -178,26 +214,7 @@ export class FrameQuery<S extends SchemaMap = SchemaMap> {
 
   /** Current visible schema after ops (for runtime checks). */
   currentSchema(): SchemaMap {
-    let schema: SchemaMap = { ...this.sourceSchema() };
-    let groupKeys: string[] | null = null;
-    for (const op of this.plan.ops) {
-      if (op.type === 'select') {
-        const next: SchemaMap = {};
-        for (const c of op.columns) next[c] = schema[c];
-        schema = next;
-      } else if (op.type === 'groupBy') {
-        groupKeys = [...op.columns];
-      } else if (op.type === 'aggregate') {
-        const next: SchemaMap = {};
-        for (const k of groupKeys ?? []) next[k] = schema[k];
-        for (const [alias, expr] of Object.entries(op.aggregations)) {
-          next[alias] = expr.fn === 'count' ? 'bigint' : schema[expr.column];
-        }
-        schema = next;
-        groupKeys = null;
-      }
-    }
-    return schema;
+    return resultSchemaOf({ ...this.plan, schema: this.sourceSchema() });
   }
 
   private hasResultColumn(c: string): boolean {

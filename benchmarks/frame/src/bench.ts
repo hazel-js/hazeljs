@@ -2,10 +2,10 @@
  * HazelFrame vs SDA vs pandas vs danfo.js — warm-query benchmark.
  *
  * For every test, EACH side runs in a fresh process:
- *   • HazelFrame → node src/hazel_worker.js     — Parquet (DuckDB)
- *   • SDA        → node src/sda_worker.js       — Parquet (DuckDB)
+ *   • HazelFrame → node dist/hazel_worker.js    — Parquet (DuckDB)
+ *   • SDA        → node dist/sda_worker.js      — Parquet (DuckDB)
  *   • pandas     → python pandas_bench.py      — Parquet
- *   • danfo.js   → node src/danfo_worker.js     — twin CSV
+ *   • danfo.js   → node dist/danfo_worker.js    — twin CSV
  *
  * Primary score = worker queryMs: library + engine already warmed, then
  *   high-res clock around read + query + result rows (same for every side).

@@ -1,4 +1,6 @@
 import {
+  advancePlanSchema,
+  assertSliceCount,
   PLAN_VERSION,
   type AggregateExpr,
   type FilterOp,
@@ -8,7 +10,7 @@ import {
   type TypedLiteral,
 } from '../plan';
 import type { ColumnKind, SchemaMap } from '../schema';
-import { FrameQueryError } from '../schema';
+import { FrameQueryError, hasColumn } from '../schema';
 import {
   decodeJsonValue,
   encodeJsonValue,
@@ -57,7 +59,12 @@ export function deserializePlan(input: unknown): QueryPlan {
   }
 
   const schema = validateSchemaMap(plan.schema);
-  const ops = plan.ops.map((op, i) => validateOp(op, i, schema));
+  let state = { schema, groupKeys: [] as string[] };
+  const ops = plan.ops.map((op, i) => {
+    const validated = validateOp(op, i, state.schema);
+    state = advancePlanSchema(state, validated);
+    return validated;
+  });
 
   const out: QueryPlan = { version: PLAN_VERSION, schema, ops };
   assertSafePlan(out);
@@ -70,15 +77,15 @@ export function planToJson(plan: QueryPlan): unknown {
 }
 
 function validateSchemaMap(schema: unknown): SchemaMap {
-  const out: SchemaMap = {};
-  for (const [name, kind] of Object.entries(schema as Record<string, unknown>)) {
-    assertSafeIdentifier(name, 'schema column');
-    if (typeof kind !== 'string' || !COLUMN_KINDS.has(kind as ColumnKind)) {
-      throw new FrameQueryError(`Invalid column kind for "${name}": ${String(kind)}`);
-    }
-    out[name] = kind as ColumnKind;
-  }
-  return out;
+  return Object.fromEntries(
+    Object.entries(schema as Record<string, unknown>).map(([name, kind]) => {
+      assertSafeIdentifier(name, 'schema column');
+      if (typeof kind !== 'string' || !COLUMN_KINDS.has(kind as ColumnKind)) {
+        throw new FrameQueryError(`Invalid column kind for "${name}": ${String(kind)}`);
+      }
+      return [name, kind as ColumnKind];
+    })
+  );
 }
 
 function validateOp(op: unknown, index: number, schema: SchemaMap): PlanOp {
@@ -94,7 +101,7 @@ function validateOp(op: unknown, index: number, schema: SchemaMap): PlanOp {
       }
       for (const c of columns) {
         assertSafeIdentifier(c, 'select');
-        if (!(c in schema)) throw new FrameQueryError(`Unknown column "${c}" in select.`);
+        if (!hasColumn(schema, c)) throw new FrameQueryError(`Unknown column "${c}" in select.`);
       }
       return { type: 'select', columns: columns as string[] };
     }
@@ -106,7 +113,8 @@ function validateOp(op: unknown, index: number, schema: SchemaMap): PlanOp {
         throw new FrameQueryError(`Invalid filter at op ${index}.`);
       }
       assertSafeIdentifier(column, 'filter');
-      if (!(column in schema)) throw new FrameQueryError(`Unknown column "${column}" in filter.`);
+      if (!hasColumn(schema, column))
+        throw new FrameQueryError(`Unknown column "${column}" in filter.`);
       if (!FILTER_OPS.has(filterOp as FilterOp)) {
         throw new FrameQueryError(`Unknown filter op "${filterOp}".`);
       }
@@ -124,7 +132,7 @@ function validateOp(op: unknown, index: number, schema: SchemaMap): PlanOp {
       }
       for (const c of columns as string[]) {
         assertSafeIdentifier(c, 'groupBy');
-        if (!(c in schema)) throw new FrameQueryError(`Unknown column "${c}" in groupBy.`);
+        if (!hasColumn(schema, c)) throw new FrameQueryError(`Unknown column "${c}" in groupBy.`);
       }
       return { type: 'groupBy', columns: columns as string[] };
     }
@@ -133,12 +141,13 @@ function validateOp(op: unknown, index: number, schema: SchemaMap): PlanOp {
       if (!aggregations || typeof aggregations !== 'object') {
         throw new FrameQueryError(`Invalid aggregate at op ${index}.`);
       }
-      const out: Record<string, AggregateExpr> = {};
-      for (const [alias, expr] of Object.entries(aggregations as Record<string, unknown>)) {
-        assertSafeIdentifier(alias, 'aggregate alias');
-        out[alias] = validateAggregateExpr(expr, schema);
-      }
-      return { type: 'aggregate', aggregations: out };
+      const entries = Object.entries(aggregations as Record<string, unknown>).map(
+        ([alias, expr]) => {
+          assertSafeIdentifier(alias, 'aggregate alias');
+          return [alias, validateAggregateExpr(expr, schema)] as const;
+        }
+      );
+      return { type: 'aggregate', aggregations: Object.fromEntries(entries) };
     }
     case 'sort': {
       const sorts = (op as { sorts?: unknown }).sorts;
@@ -152,6 +161,8 @@ function validateOp(op: unknown, index: number, schema: SchemaMap): PlanOp {
           throw new FrameQueryError(`Invalid sort entry.`);
         }
         assertSafeIdentifier(column, 'sort');
+        if (!hasColumn(schema, column))
+          throw new FrameQueryError(`Unknown column "${column}" in sort.`);
         out.push({ column, direction });
       }
       return { type: 'sort', sorts: out };
@@ -162,6 +173,14 @@ function validateOp(op: unknown, index: number, schema: SchemaMap): PlanOp {
         throw new FrameQueryError(`Invalid limit at op ${index}.`);
       }
       return { type: 'limit', count };
+    }
+    case 'slice': {
+      const { edge, count } = op as { edge?: unknown; count?: unknown };
+      if (edge !== 'head' && edge !== 'tail') {
+        throw new FrameQueryError(`Invalid slice edge at op ${index}.`);
+      }
+      assertSliceCount(count, edge);
+      return { type: 'slice', edge, count };
     }
     default:
       throw new FrameQueryError(`Unknown operation "${String(type)}".`);
@@ -178,7 +197,8 @@ function validateAggregateExpr(expr: unknown, schema: SchemaMap): AggregateExpr 
     if (column !== undefined) {
       if (typeof column !== 'string') throw new FrameQueryError('Invalid count column.');
       assertSafeIdentifier(column, 'count');
-      if (!(column in schema)) throw new FrameQueryError(`Unknown column "${column}" in count.`);
+      if (!hasColumn(schema, column))
+        throw new FrameQueryError(`Unknown column "${column}" in count.`);
       return { fn: 'count', column };
     }
     return { fn: 'count' };
@@ -187,7 +207,7 @@ function validateAggregateExpr(expr: unknown, schema: SchemaMap): AggregateExpr 
     const column = (expr as { column?: unknown }).column;
     if (typeof column !== 'string') throw new FrameQueryError('sum() requires a column.');
     assertSafeIdentifier(column, 'sum');
-    if (!(column in schema)) throw new FrameQueryError(`Unknown column "${column}" in sum.`);
+    if (!hasColumn(schema, column)) throw new FrameQueryError(`Unknown column "${column}" in sum.`);
     const kind = schema[column];
     if (kind !== 'number' && kind !== 'bigint') {
       throw new FrameQueryError(`sum() requires a numeric column; "${column}" is ${kind}.`);

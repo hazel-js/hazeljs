@@ -13,5 +13,5 @@
     "types": ["node", "jest"],
     "noEmit": true
   },
-  "include": ["agent.ts", "app/**/*.ts", "fake-orders/**/*.ts", "tests/**/*.ts"]
+  "include": ["agent.ts", "app/**/*.ts", "fake-orders/**/*.ts", "jest.config.ts", "tests/**/*.ts"]
 }

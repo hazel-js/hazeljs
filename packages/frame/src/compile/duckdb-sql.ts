@@ -4,8 +4,8 @@
  */
 
 import type { PlanOp, QueryPlan, TypedLiteral } from '../plan';
-import { resultSchemaOf } from '../plan';
-import type { SchemaMap } from '../schema';
+import { assertSliceCount, resultSchemaOf } from '../plan';
+import type { ColumnKind, SchemaMap } from '../schema';
 import { FrameQueryError, duckTypeForKind } from '../schema';
 
 export type CompiledQuery = {
@@ -79,10 +79,14 @@ function compileOp(op: PlanOp, schema: SchemaMap, pendingGroup: string[] | null)
       for (const c of op.columns) {
         if (!(c in schema)) throw new FrameQueryError(`Unknown column "${c}".`);
       }
-      const next: SchemaMap = {};
-      for (const c of op.columns) next[c] = schema[c];
+      const next = Object.fromEntries(op.columns.map((column) => [column, schema[column]]));
       return {
-        selectList: op.columns.map(quoteIdent).join(', '),
+        selectList: op.columns
+          .map((column) => {
+            const identifier = quoteIdent(column);
+            return `${identifier} AS ${identifier}`;
+          })
+          .join(', '),
         params: [],
         nextSchema: next,
         nextGroup: pendingGroup,
@@ -137,15 +141,14 @@ function compileOp(op: PlanOp, schema: SchemaMap, pendingGroup: string[] | null)
     case 'aggregate': {
       const keys = pendingGroup ?? [];
       const parts: string[] = keys.map(quoteIdent);
-      const next: SchemaMap = {};
-      for (const k of keys) next[k] = schema[k];
+      const next = keys.map((column): [string, ColumnKind] => [column, schema[column]]);
 
       for (const [alias, expr] of Object.entries(op.aggregations)) {
         if (expr.fn === 'count') {
           // COUNT(*) counts rows even when a measure is null.
           const arg = expr.column ? quoteIdent(expr.column) : '*';
           parts.push(`COUNT(${arg}) AS ${quoteIdent(alias)}`);
-          next[alias] = 'bigint';
+          next.push([alias, 'bigint']);
         } else if (expr.fn === 'sum') {
           const colKind = schema[expr.column];
           if (colKind !== 'number' && colKind !== 'bigint') {
@@ -154,7 +157,7 @@ function compileOp(op: PlanOp, schema: SchemaMap, pendingGroup: string[] | null)
             );
           }
           parts.push(`SUM(${quoteIdent(expr.column)}) AS ${quoteIdent(alias)}`);
-          next[alias] = colKind;
+          next.push([alias, colKind]);
         }
       }
 
@@ -164,7 +167,7 @@ function compileOp(op: PlanOp, schema: SchemaMap, pendingGroup: string[] | null)
         selectList: parts.join(', '),
         extras: groupBy,
         params: [],
-        nextSchema: next,
+        nextSchema: Object.fromEntries(next),
         nextGroup: null,
       };
     }
@@ -212,11 +215,32 @@ function compileOp(op: PlanOp, schema: SchemaMap, pendingGroup: string[] | null)
         nextGroup: pendingGroup,
       };
     }
+    case 'slice': {
+      const { edge, count } = op;
+      assertSliceCount(count, edge);
+      return {
+        selectList: '*',
+        extras: sliceSql(edge, count),
+        params: [],
+        nextSchema: schema,
+        nextGroup: pendingGroup,
+      };
+    }
     default: {
       const _exhaustive: never = op;
       return _exhaustive;
     }
   }
+}
+
+function sliceSql(edge: 'head' | 'tail', count: number): string {
+  if (count === 0 || (edge === 'head' && count > 0)) return `LIMIT ${count}`;
+  if (edge === 'tail' && count < 0) return `OFFSET ${-count}`;
+
+  // Number the incoming rows before dropping either end of the current result.
+  const rowNumber = 'ROW_NUMBER() OVER ()';
+  const comparison = edge === 'head' ? '<=' : '>';
+  return `QUALIFY ${rowNumber} ${comparison} COUNT(*) OVER () - ${Math.abs(count)} ORDER BY ${rowNumber}`;
 }
 
 function compareSql(op: 'eq' | 'neq' | 'lt' | 'lte' | 'gt' | 'gte'): string {
