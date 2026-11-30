@@ -109,4 +109,15 @@ describe('AgentError', () => {
       expect(error.message).toBe('Custom rate limit message');
     });
   });
+
+  describe('approvalNotPending', () => {
+    it('should create an approval-not-pending error with the run id and status', () => {
+      const error = AgentError.approvalNotPending('run-1', 'completed', 'Already resolved.');
+      expect(error.code).toBe(AgentErrorCode.APPROVAL_NOT_PENDING);
+      expect(error.code).toBe('APPROVAL_NOT_PENDING');
+      expect(error.message).toContain('run-1');
+      expect(error.message).toContain('completed');
+      expect(error.message).toContain('Already resolved.');
+    });
+  });
 });

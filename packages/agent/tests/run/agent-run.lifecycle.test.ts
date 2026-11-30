@@ -6,6 +6,7 @@ import { Agent } from '../../src/decorators/agent.decorator';
 import { AgentRunStatus } from '../../src/run/agent-run.types';
 import { FileAgentRunRepository } from '../../src/run/file-agent-run.repository';
 import { InMemoryHumanTaskService } from '../../src/run/human-task.service';
+import { FileHumanTaskService } from '../../src/run/file-human-task.service';
 import type { LLMProvider, LLMChatRequest, LLMChatResponse } from '../../src/types/llm.types';
 import { AgentEventType } from '../../src/types/event.types';
 
@@ -108,5 +109,34 @@ describe('InMemoryHumanTaskService', () => {
     const resolved = await svc.resolve(task.id, 'approved', 'ops');
     expect(resolved.status).toBe('approved');
     expect((await svc.listByRun('r1'))[0].resolvedBy).toBe('ops');
+  });
+
+  it('tryResolve claims a pending task once', async () => {
+    const svc = new InMemoryHumanTaskService();
+    const task = await svc.create({ runId: 'r1', type: 'tool_approval' });
+    const first = await svc.tryResolve(task.id, 'approved', 'founder');
+    expect(first?.status).toBe('approved');
+    expect(first?.resolvedBy).toBe('founder');
+    expect(await svc.tryResolve(task.id, 'approved', 'other')).toBeUndefined();
+    expect((await svc.get(task.id))?.resolvedBy).toBe('founder');
+    expect(await svc.tryResolve('missing', 'rejected')).toBeUndefined();
+  });
+});
+
+describe('FileHumanTaskService.tryResolve', () => {
+  it('claims a pending task once and leaves the first resolver in place', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hazel-ht-'));
+    const svc = new FileHumanTaskService(path.join(dir, 'human-tasks.json'));
+    const task = await svc.create({ runId: 'r1', type: 'tool_approval' });
+
+    const first = await svc.tryResolve(task.id, 'approved', 'founder');
+    expect(first?.status).toBe('approved');
+    expect(first?.resolvedBy).toBe('founder');
+
+    const reloaded = new FileHumanTaskService(path.join(dir, 'human-tasks.json'));
+    expect(await reloaded.tryResolve(task.id, 'rejected', 'other')).toBeUndefined();
+    expect((await reloaded.get(task.id))?.status).toBe('approved');
+    expect((await reloaded.get(task.id))?.resolvedBy).toBe('founder');
+    fs.rmSync(dir, { recursive: true, force: true });
   });
 });

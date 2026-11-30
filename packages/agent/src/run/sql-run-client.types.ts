@@ -10,6 +10,7 @@ export interface PrismaDelegate {
   findFirst?: (args: unknown) => Promise<unknown>;
   findMany: (args: unknown) => Promise<unknown[]>;
   update: (args: unknown) => Promise<unknown>;
+  updateMany?: (args: unknown) => Promise<unknown>;
   delete?: (args: unknown) => Promise<unknown>;
   deleteMany?: (args: unknown) => Promise<unknown>;
   upsert?: (args: unknown) => Promise<unknown>;

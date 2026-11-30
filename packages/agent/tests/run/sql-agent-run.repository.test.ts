@@ -65,6 +65,20 @@ function createMockPrisma(): PrismaAgentRunClientLike & {
       store.set(where.id, next);
       return { ...next };
     }),
+    updateMany: jest.fn(async (args: unknown) => {
+      const { where, data } = args as {
+        where?: Record<string, unknown>;
+        data: Record<string, unknown>;
+      };
+      let count = 0;
+      for (const [id, row] of store) {
+        const matches = !where || Object.entries(where).every(([key, value]) => row[key] === value);
+        if (!matches) continue;
+        store.set(id, { ...row, ...data });
+        count += 1;
+      }
+      return { count };
+    }),
     delete: jest.fn(async (args: unknown) => {
       const { where } = args as { where: { id: string } };
       const prev = store.get(where.id);
@@ -200,6 +214,34 @@ describe('SqlCheckpointService + SqlHumanTaskService', () => {
     expect(got?.resolvedAt).toBeInstanceOf(Date);
     expect(got?.toolName).toBeUndefined();
     expect(await hts.resolve(task.id, 'expired')).toMatchObject({ status: 'expired' });
+  });
+
+  it('tryResolve claims a pending task once', async () => {
+    const client = createMockPrisma();
+    const hts = new SqlHumanTaskService(client);
+    const task = await hts.create({
+      runId: 'run_claim',
+      type: 'tool_approval',
+      metadata: { requestId: 'req_1' },
+    });
+
+    const first = await hts.tryResolve(task.id, 'approved', 'founder');
+    expect(first?.status).toBe('approved');
+    expect(first?.resolvedBy).toBe('founder');
+
+    const second = await hts.tryResolve(task.id, 'approved', 'other');
+    expect(second).toBeUndefined();
+    expect((await hts.get(task.id))?.resolvedBy).toBe('founder');
+    expect((await hts.get(task.id))?.status).toBe('approved');
+    expect(await hts.tryResolve('missing', 'rejected')).toBeUndefined();
+  });
+
+  it('tryResolve requires updateMany', async () => {
+    const client = createMockPrisma();
+    delete (client.agentHumanTask as { updateMany?: unknown }).updateMany;
+    const hts = new SqlHumanTaskService(client);
+    const task = await hts.create({ runId: 'run_noum', type: 'tool_approval' });
+    await expect(hts.tryResolve(task.id, 'approved', 'ops')).rejects.toThrow(/updateMany/);
   });
 });
 

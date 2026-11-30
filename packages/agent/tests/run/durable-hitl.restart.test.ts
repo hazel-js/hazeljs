@@ -6,6 +6,7 @@ import { Agent } from '../../src/decorators/agent.decorator';
 import { Tool } from '../../src/decorators/tool.decorator';
 import { AgentState } from '../../src/types/agent.types';
 import { AgentRunStatus } from '../../src/run/agent-run.types';
+import { AgentErrorCode } from '../../src/errors/agent.error';
 import { createDurableRunStore } from '../../src/run/durable-run-store';
 import type { LLMProvider, LLMChatRequest, LLMChatResponse } from '../../src/types/llm.types';
 import type { FlowEngineLike } from '../../src/run/flow-hitl-bridge';
@@ -250,6 +251,179 @@ describe('AOS-006 durable HITL restart', () => {
     expect(refundCalls).toHaveLength(0);
     expect((await store.runRepository.get(waiting.executionId))?.status).toBe(
       AgentRunStatus.CANCELLED
+    );
+  });
+
+  it('does not run the tool again when approveAndResume is called twice', async () => {
+    const store = createDurableRunStore(path.join(tmp, 'twice'));
+    const runtime = new AgentRuntime({
+      llmProvider: mockLlmForToolThenAnswer(),
+      enableRetry: false,
+      enableCircuitBreaker: false,
+      durableSuspend: true,
+      runRepository: store.runRepository,
+      checkpointService: store.checkpointService,
+      humanTaskService: store.humanTaskService,
+    });
+    runtime.registerAgent(OrderAlphaAgent);
+    runtime.registerAgentInstance('order-alpha', new OrderAlphaAgent());
+
+    const waiting = await runtime.execute('order-alpha', 'Please refund order ord_1', {
+      maxSteps: 5,
+    });
+    expect(waiting.state).toBe(AgentState.WAITING_FOR_APPROVAL);
+
+    const done = await runtime.approveAndResume(waiting.executionId, {
+      approved: true,
+      approvedBy: 'founder',
+    });
+    expect(done.state).toBe(AgentState.COMPLETED);
+
+    await expect(
+      runtime.approveAndResume(waiting.executionId, {
+        approved: true,
+        approvedBy: 'founder',
+      })
+    ).rejects.toMatchObject({ code: AgentErrorCode.APPROVAL_NOT_PENDING });
+
+    expect(refundCalls).toHaveLength(1);
+    expect((await store.runRepository.get(waiting.executionId))?.status).toBe(
+      AgentRunStatus.COMPLETED
+    );
+  });
+
+  it('runs the tool once when two approvals overlap', async () => {
+    const store = createDurableRunStore(path.join(tmp, 'parallel'));
+    const runtime = new AgentRuntime({
+      llmProvider: mockLlmForToolThenAnswer(),
+      enableRetry: false,
+      enableCircuitBreaker: false,
+      durableSuspend: true,
+      runRepository: store.runRepository,
+      checkpointService: store.checkpointService,
+      humanTaskService: store.humanTaskService,
+    });
+    runtime.registerAgent(OrderAlphaAgent);
+    runtime.registerAgentInstance('order-alpha', new OrderAlphaAgent());
+
+    const waiting = await runtime.execute('order-alpha', 'Please refund order ord_1', {
+      maxSteps: 5,
+    });
+
+    const settled = await Promise.allSettled([
+      runtime.approveAndResume(waiting.executionId, {
+        approved: true,
+        approvedBy: 'founder',
+      }),
+      runtime.approveAndResume(waiting.executionId, {
+        approved: true,
+        approvedBy: 'founder',
+      }),
+    ]);
+
+    const fulfilled = settled.filter((result) => result.status === 'fulfilled');
+    const rejected = settled.filter((result) => result.status === 'rejected');
+    expect(fulfilled).toHaveLength(1);
+    expect(rejected).toHaveLength(1);
+    expect((rejected[0] as PromiseRejectedResult).reason).toMatchObject({
+      code: AgentErrorCode.APPROVAL_NOT_PENDING,
+    });
+    expect(refundCalls).toHaveLength(1);
+  });
+
+  it('a second reject throws and does not execute the tool', async () => {
+    const store = createDurableRunStore(path.join(tmp, 'reject-twice'));
+    const runtime = new AgentRuntime({
+      llmProvider: mockLlmForToolThenAnswer(),
+      enableRetry: false,
+      enableCircuitBreaker: false,
+      durableSuspend: true,
+      runRepository: store.runRepository,
+      checkpointService: store.checkpointService,
+      humanTaskService: store.humanTaskService,
+    });
+    runtime.registerAgent(OrderAlphaAgent);
+    runtime.registerAgentInstance('order-alpha', new OrderAlphaAgent());
+
+    const waiting = await runtime.execute('order-alpha', 'refund', { maxSteps: 5 });
+    const result = await runtime.approveAndResume(waiting.executionId, {
+      approved: false,
+      approvedBy: 'ops',
+    });
+    expect(result.state).toBe(AgentState.FAILED);
+    expect(refundCalls).toHaveLength(0);
+
+    await expect(
+      runtime.approveAndResume(waiting.executionId, {
+        approved: false,
+        approvedBy: 'ops',
+      })
+    ).rejects.toMatchObject({ code: AgentErrorCode.APPROVAL_NOT_PENDING });
+
+    expect(refundCalls).toHaveLength(0);
+    expect((await store.runRepository.get(waiting.executionId))?.status).toBe(
+      AgentRunStatus.CANCELLED
+    );
+  });
+
+  it('throws when a suspended run has no matching human task', async () => {
+    const store = createDurableRunStore(path.join(tmp, 'no-task'));
+    const runtime = new AgentRuntime({
+      llmProvider: mockLlmForToolThenAnswer(),
+      enableRetry: false,
+      enableCircuitBreaker: false,
+      durableSuspend: true,
+      runRepository: store.runRepository,
+      checkpointService: store.checkpointService,
+      humanTaskService: store.humanTaskService,
+    });
+    runtime.registerAgent(OrderAlphaAgent);
+    runtime.registerAgentInstance('order-alpha', new OrderAlphaAgent());
+
+    const waiting = await runtime.execute('order-alpha', 'refund', { maxSteps: 5 });
+    const tasks = await store.humanTaskService.listByRun(waiting.executionId);
+    await store.humanTaskService.resolve(tasks[0].id, 'expired');
+
+    await expect(
+      runtime.approveAndResume(waiting.executionId, {
+        approved: true,
+        approvedBy: 'ops',
+      })
+    ).rejects.toMatchObject({ code: AgentErrorCode.APPROVAL_NOT_PENDING });
+    expect(refundCalls).toHaveLength(0);
+    expect((await store.runRepository.get(waiting.executionId))?.status).toBe(
+      AgentRunStatus.SUSPENDED
+    );
+  });
+
+  it('continues a suspended run whose approval was already claimed', async () => {
+    const store = createDurableRunStore(path.join(tmp, 'claimed'));
+    const runtime = new AgentRuntime({
+      llmProvider: mockLlmForToolThenAnswer(),
+      enableRetry: false,
+      enableCircuitBreaker: false,
+      durableSuspend: true,
+      runRepository: store.runRepository,
+      checkpointService: store.checkpointService,
+      humanTaskService: store.humanTaskService,
+    });
+    runtime.registerAgent(OrderAlphaAgent);
+    runtime.registerAgentInstance('order-alpha', new OrderAlphaAgent());
+
+    const waiting = await runtime.execute('order-alpha', 'Please refund order ord_1', {
+      maxSteps: 5,
+    });
+    const tasks = await store.humanTaskService.listByRun(waiting.executionId);
+    await store.humanTaskService.tryResolve(tasks[0].id, 'approved', 'founder');
+
+    const done = await runtime.approveAndResume(waiting.executionId, {
+      approved: true,
+      approvedBy: 'founder',
+    });
+    expect(done.state).toBe(AgentState.COMPLETED);
+    expect(refundCalls).toHaveLength(1);
+    expect((await store.runRepository.get(waiting.executionId))?.status).toBe(
+      AgentRunStatus.COMPLETED
     );
   });
 });
