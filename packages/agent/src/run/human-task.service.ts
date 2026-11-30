@@ -39,6 +39,12 @@ export interface HumanTaskService {
     decision: 'approved' | 'rejected' | 'expired',
     resolvedBy?: string
   ): Promise<HumanTask>;
+  /** Update only while `pending`. Returns `undefined` if the task is missing or already resolved. */
+  tryResolve(
+    id: string,
+    decision: 'approved' | 'rejected' | 'expired',
+    resolvedBy?: string
+  ): Promise<HumanTask | undefined>;
 }
 
 export class InMemoryHumanTaskService implements HumanTaskService {
@@ -88,6 +94,19 @@ export class InMemoryHumanTaskService implements HumanTaskService {
     if (!task) {
       throw new Error(`HumanTask not found: ${id}`);
     }
+    task.status = decision;
+    task.resolvedAt = new Date();
+    task.resolvedBy = resolvedBy;
+    return { ...task };
+  }
+
+  async tryResolve(
+    id: string,
+    decision: 'approved' | 'rejected' | 'expired',
+    resolvedBy?: string
+  ): Promise<HumanTask | undefined> {
+    const task = this.tasks.get(id);
+    if (!task || task.status !== 'pending') return undefined;
     task.status = decision;
     task.resolvedAt = new Date();
     task.resolvedBy = resolvedBy;

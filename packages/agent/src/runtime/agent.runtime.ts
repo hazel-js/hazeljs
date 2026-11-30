@@ -1273,6 +1273,7 @@ export class AgentRuntime {
   /**
    * Approve or reject a durable HITL wait and continue the agent (AOS-006).
    * Survives process restart when using file-backed run/checkpoint/human-task stores.
+   * A repeat or overlapping call throws `APPROVAL_NOT_PENDING` and does not run the tool.
    */
   async approveAndResume(
     runIdOrRequestId: string,
@@ -1315,6 +1316,10 @@ export class AgentRuntime {
     const payload = cp.payload;
     requestId = requestId ?? payload.pendingTool.requestId;
 
+    if (run.status !== AgentRunStatus.SUSPENDED) {
+      throw AgentError.approvalNotPending(runId, run.status);
+    }
+
     const tasks = await this.humanTaskService.listByRun(runId);
     const pending = tasks.find(
       (t) =>
@@ -1322,11 +1327,24 @@ export class AgentRuntime {
         (t.metadata?.requestId === requestId ||
           (t.payload as { requestId?: string } | undefined)?.requestId === requestId)
     );
-    if (pending) {
-      await this.humanTaskService.resolve(
-        pending.id,
-        opts.approved ? 'approved' : 'rejected',
-        opts.approvedBy
+    if (!pending) {
+      throw AgentError.approvalNotPending(
+        runId,
+        run.status,
+        'No pending human task matches this approval.'
+      );
+    }
+
+    const claimed = await this.humanTaskService.tryResolve(
+      pending.id,
+      opts.approved ? 'approved' : 'rejected',
+      opts.approvedBy
+    );
+    if (!claimed) {
+      throw AgentError.approvalNotPending(
+        runId,
+        run.status,
+        'Another caller already resolved this approval.'
       );
     }
 

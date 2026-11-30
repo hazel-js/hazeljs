@@ -110,4 +110,20 @@ export class FileHumanTaskService implements HumanTaskService {
     this.writeAll(tasks);
     return { ...task };
   }
+
+  async tryResolve(
+    id: string,
+    decision: 'approved' | 'rejected' | 'expired',
+    resolvedBy?: string
+  ): Promise<HumanTask | undefined> {
+    const tasks = this.readAll();
+    const task = tasks.get(id);
+    if (!task || task.status !== 'pending') return undefined;
+    task.status = decision;
+    task.resolvedAt = new Date();
+    task.resolvedBy = resolvedBy;
+    tasks.set(id, task);
+    this.writeAll(tasks);
+    return { ...task };
+  }
 }

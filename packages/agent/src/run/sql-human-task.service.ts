@@ -109,4 +109,25 @@ export class SqlHumanTaskService implements HumanTaskService {
     })) as HumanTaskRow;
     return fromRow(row);
   }
+
+  async tryResolve(
+    id: string,
+    decision: 'approved' | 'rejected' | 'expired',
+    resolvedBy?: string
+  ): Promise<HumanTask | undefined> {
+    const updateMany = this.client.agentHumanTask.updateMany;
+    if (!updateMany) {
+      throw new Error('Prisma agentHumanTask.updateMany is required for tryResolve');
+    }
+    const result = (await updateMany({
+      where: { id, status: 'pending' },
+      data: {
+        status: decision,
+        resolvedAt: new Date(),
+        resolvedBy: resolvedBy ?? null,
+      },
+    })) as { count?: number };
+    if (result?.count !== 1) return undefined;
+    return this.get(id);
+  }
 }

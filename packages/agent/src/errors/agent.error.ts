@@ -12,6 +12,7 @@ export enum AgentErrorCode {
   EXECUTION_NOT_FOUND = 'AGENT_EXECUTION_NOT_FOUND',
   RATE_LIMIT_EXCEEDED = 'AGENT_RATE_LIMIT_EXCEEDED',
   LEASE_HELD = 'AGENT_LEASE_HELD',
+  APPROVAL_NOT_PENDING = 'APPROVAL_NOT_PENDING',
 }
 
 /**
@@ -77,6 +78,14 @@ export class AgentError extends Error {
     return new AgentError(
       `AgentRun ${runId} lease held by another worker`,
       AgentErrorCode.LEASE_HELD
+    );
+  }
+
+  static approvalNotPending(runId: string, status: string, detail?: string): AgentError {
+    const why = detail ? ` ${detail}` : '';
+    return new AgentError(
+      `Approval is not pending for run ${runId} (status: ${status}).${why}`,
+      AgentErrorCode.APPROVAL_NOT_PENDING
     );
   }
 }
