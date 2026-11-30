@@ -3,6 +3,7 @@ import { Agent } from '../../src/decorators/agent.decorator';
 import { Tool } from '../../src/decorators/tool.decorator';
 import { LogLevel } from '../../src/utils/logger';
 import { AgentState } from '../../src/types/agent.types';
+import { BufferMemory, MemoryManager } from '@hazeljs/rag';
 
 describe('AgentRuntime', () => {
   describe('constructor', () => {
@@ -93,17 +94,18 @@ describe('AgentRuntime', () => {
             { id: 'ping-call', type: 'function', function: { name: 'ping', arguments: '{}' } },
           ],
         });
-        const memoryManager = {
-          getConversationHistory: jest.fn().mockResolvedValue([]),
-          getAllEntities: jest.fn().mockResolvedValue([]),
-          getContext: jest.fn().mockResolvedValue(null),
-          addMessage: jest.fn().mockResolvedValue(undefined),
-        };
+        const memoryManager = new MemoryManager(new BufferMemory());
+        const memoryCalls = [
+          jest.spyOn(memoryManager, 'getConversationHistory').mockResolvedValue([]),
+          jest.spyOn(memoryManager, 'getAllEntities').mockResolvedValue([]),
+          jest.spyOn(memoryManager, 'getContext').mockResolvedValue(null),
+          jest.spyOn(memoryManager, 'addMessage').mockResolvedValue('message-id'),
+        ];
         const runtime = new AgentRuntime({
           defaultMaxSteps: 5,
           enableRetry: false,
           llmProvider: { chat },
-          memoryManager: memoryManager as AgentRuntimeConfig['memoryManager'],
+          memoryManager,
         });
         runtime.registerAgent(CappedAgent);
         runtime.registerAgentInstance('capped', new CappedAgent());
@@ -126,7 +128,7 @@ describe('AgentRuntime', () => {
         expect(chat).toHaveBeenCalledTimes(maxSteps);
         expect(memoryManager.getConversationHistory).toHaveBeenCalledTimes(override ? 1 : 0);
         if (!override) {
-          for (const memoryMethod of Object.values(memoryManager)) {
+          for (const memoryMethod of memoryCalls) {
             expect(memoryMethod).not.toHaveBeenCalled();
           }
         }
