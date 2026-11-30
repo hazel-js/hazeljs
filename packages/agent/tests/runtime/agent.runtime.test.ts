@@ -3,6 +3,7 @@ import { Agent } from '../../src/decorators/agent.decorator';
 import { Tool } from '../../src/decorators/tool.decorator';
 import { LogLevel } from '../../src/utils/logger';
 import { AgentState } from '../../src/types/agent.types';
+import { BufferMemory, MemoryManager } from '@hazeljs/rag';
 
 describe('AgentRuntime', () => {
   describe('constructor', () => {
@@ -73,6 +74,106 @@ describe('AgentRuntime', () => {
         'Agent non-existent not found'
       );
     });
+  });
+
+  describe.each(['execute', 'executeStream'] as const)('%s agent defaults', (method) => {
+    it.each([
+      {
+        source: 'decorator settings',
+        agentMaxSteps: 2,
+        agentMemory: false,
+        defaultMaxSteps: 5,
+        options: undefined,
+        maxSteps: 2,
+        loadsMemory: false,
+      },
+      {
+        source: 'per-call overrides',
+        agentMaxSteps: 2,
+        agentMemory: false,
+        defaultMaxSteps: 5,
+        options: { maxSteps: 3, enableMemory: true },
+        maxSteps: 3,
+        loadsMemory: true,
+      },
+      {
+        source: 'runtime settings',
+        agentMaxSteps: undefined,
+        agentMemory: undefined,
+        defaultMaxSteps: 5,
+        options: { enableMemory: false },
+        maxSteps: 5,
+        loadsMemory: false,
+      },
+      {
+        source: 'built-in defaults',
+        agentMaxSteps: undefined,
+        agentMemory: undefined,
+        defaultMaxSteps: undefined,
+        options: undefined,
+        maxSteps: 10,
+        loadsMemory: true,
+      },
+    ])(
+      'honors $source',
+      async ({ agentMaxSteps, agentMemory, defaultMaxSteps, options, maxSteps, loadsMemory }) => {
+        @Agent({
+          name: 'capped',
+          description: 'Capped agent',
+          maxSteps: agentMaxSteps,
+          enableMemory: agentMemory,
+        })
+        class CappedAgent {
+          @Tool({ description: 'Returns pong', parameters: [] })
+          ping() {
+            return 'pong';
+          }
+        }
+
+        const chat = jest.fn().mockResolvedValue({
+          content: '',
+          tool_calls: [
+            { id: 'ping-call', type: 'function', function: { name: 'ping', arguments: '{}' } },
+          ],
+        });
+        const memoryManager = new MemoryManager(new BufferMemory());
+        const memoryCalls = [
+          jest.spyOn(memoryManager, 'getConversationHistory').mockResolvedValue([]),
+          jest.spyOn(memoryManager, 'getAllEntities').mockResolvedValue([]),
+          jest.spyOn(memoryManager, 'getContext').mockResolvedValue(null),
+          jest.spyOn(memoryManager, 'addMessage').mockResolvedValue('message-id'),
+        ];
+        const runtime = new AgentRuntime({
+          defaultMaxSteps,
+          enableRetry: false,
+          llmProvider: { chat },
+          memoryManager,
+        });
+        runtime.registerAgent(CappedAgent);
+        runtime.registerAgentInstance('capped', new CappedAgent());
+
+        const message = `Maximum steps (${maxSteps}) exceeded`;
+        if (method === 'execute') {
+          await expect(runtime.execute('capped', 'go', options)).rejects.toThrow(message);
+        } else {
+          const chunks = [];
+          for await (const chunk of runtime.executeStream('capped', 'go', options)) {
+            chunks.push(chunk);
+          }
+          expect(chunks[chunks.length - 1]).toMatchObject({
+            type: 'done',
+            result: { state: AgentState.FAILED, error: { message } },
+          });
+        }
+        expect(chat).toHaveBeenCalledTimes(maxSteps);
+        expect(memoryManager.getConversationHistory).toHaveBeenCalledTimes(loadsMemory ? 1 : 0);
+        if (!loadsMemory) {
+          for (const memoryMethod of memoryCalls) {
+            expect(memoryMethod).not.toHaveBeenCalled();
+          }
+        }
+      }
+    );
   });
 
   describe('getContext', () => {
