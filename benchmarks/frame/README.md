@@ -85,12 +85,12 @@ prints one sample. Cold times for HazelFrame and SDA are often close: both pay
 **Node + DuckDB native load**, which dominates a one-shot CLI invoke. Do not use
 cold alone to claim a large HF-vs-SDA engine gap.
 
-| Side | Child command | Read | Engine |
-| --- | --- | --- | --- |
-| HazelFrame | `node dist/hazel_worker.js` | Parquet | DuckDB |
-| SDA | `node dist/sda_worker.js` | Parquet | DuckDB (`@nshiab/simple-data-analysis`) |
-| pandas | `python python/pandas_bench.py` | Parquet | pandas / pyarrow |
-| danfo.js | `node dist/danfo_worker.js` | twin CSV | JS in-memory |
+| Side       | Child command                   | Read     | Engine                                  |
+| ---------- | ------------------------------- | -------- | --------------------------------------- |
+| HazelFrame | `node dist/hazel_worker.js`     | Parquet  | DuckDB                                  |
+| SDA        | `node dist/sda_worker.js`       | Parquet  | DuckDB (`@nshiab/simple-data-analysis`) |
+| pandas     | `python python/pandas_bench.py` | Parquet  | pandas / pyarrow                        |
+| danfo.js   | `node dist/danfo_worker.js`     | twin CSV | JS in-memory                            |
 
 danfojs-node has no Parquet reader, so it uses the twin CSV (identical rows). The other three read Parquet.
 
@@ -98,8 +98,8 @@ Warm-up runs touch the OS page cache before scored runs; they are not scored.
 
 ## Tests
 
-1. `top5_stores`  
-2. `currency_totals`  
-3. `status_counts`  
-4. `pending_count`  
-5. `high_value_filter`  
+1. `top5_stores`
+2. `currency_totals`
+3. `status_counts`
+4. `pending_count`
+5. `high_value_filter`

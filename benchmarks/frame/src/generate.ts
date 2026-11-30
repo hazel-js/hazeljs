@@ -99,9 +99,7 @@ function expectedTop5(rows: SaleRow[]): Array<{ storeId: string; gross: number }
     .slice(0, 5);
 }
 
-function expectedStoreDay(
-  rows: SaleRow[],
-): Array<{ storeId: string; day: string; gross: number }> {
+function expectedStoreDay(rows: SaleRow[]): Array<{ storeId: string; day: string; gross: number }> {
   const map = new Map<string, number>();
   for (const r of rows) {
     if (r.status !== 'completed' || r.currency !== 'SEK' || r.amountOre == null) continue;
@@ -116,7 +114,7 @@ function expectedStoreDay(
     })
     .sort(
       (a, b) =>
-        a.day.localeCompare(b.day) || b.gross - a.gross || a.storeId.localeCompare(b.storeId),
+        a.day.localeCompare(b.day) || b.gross - a.gross || a.storeId.localeCompare(b.storeId)
     );
 }
 
@@ -125,9 +123,13 @@ async function writeParquet(file: string, rows: SaleRow[]): Promise<void> {
   const header = 'storeId,status,currency,amountOre,soldAt\n';
   const body = rows
     .map((r) =>
-      [r.storeId, r.status, r.currency, r.amountOre == null ? '' : String(r.amountOre), r.soldAt].join(
-        ',',
-      ),
+      [
+        r.storeId,
+        r.status,
+        r.currency,
+        r.amountOre == null ? '' : String(r.amountOre),
+        r.soldAt,
+      ].join(',')
     )
     .join('\n');
   fs.writeFileSync(csv, header + body);
@@ -143,7 +145,7 @@ async function writeParquet(file: string, rows: SaleRow[]): Promise<void> {
                 TRY_CAST(amountOre AS BIGINT) AS amountOre,
                 CAST(soldAt AS TIMESTAMP) AS soldAt
          FROM read_csv_auto('${csvEsc}')
-       ) TO '${pqEsc}' (FORMAT PARQUET)`,
+       ) TO '${pqEsc}' (FORMAT PARQUET)`
     );
   } finally {
     conn.closeSync();
@@ -183,7 +185,7 @@ async function main(): Promise<void> {
         storeDayHash: createHash('sha256').update(JSON.stringify(storeDay)).digest('hex'),
         storeDayCount: storeDay.length,
         storeDay: n <= 1_000_000 ? storeDay : undefined,
-      }),
+      })
     );
     if (n === 100_000) {
       fs.writeFileSync(path.join(DATA_DIR, 'sales_100000.records.json'), JSON.stringify(rows));

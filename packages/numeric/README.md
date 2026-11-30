@@ -64,17 +64,17 @@ const order = input.argsort({ descending: true });
 const kept = np.where(input.gt(3), input, 0);
 
 console.log(totals.toArray()); // [[1, 2, 3], [5, 7, 9]]
-console.log(order.toArray());  // [[2, 1, 0], [2, 1, 0]]
-console.log(kept.toArray());   // [[0, 0, 0], [4, 5, 6]]
+console.log(order.toArray()); // [[2, 1, 0], [2, 1, 0]]
+console.log(kept.toArray()); // [[0, 0, 0], [4, 5, 6]]
 ```
 
-| Workflow | Numeric API |
-| --- | --- |
-| Create an array from a template | `zeros_like`, `ones_like`, `full_like` preserve the template shape and dtype by default. CamelCase names are also available. |
-| Change shape or axis layout | `reshape`, `ravel`, `transpose`, `squeeze`, `expand_dims`, `swapaxes`, `moveaxis`, `broadcast_to`. Reshape can infer one dimension denoted by `-1`. |
-| Sort or find distinct values | `sort` and `argsort` default to the last axis. Pass `{ axis: null }` to flatten. Ties are stable and NaN sorts last. `unique` returns sorted values from the flattened input. |
-| Scan or reduce | `cumsum`, `cumprod`, `prod`, `var`, `nansum`, `nanmean`, `nanmin`, `nanmax`. The cumulative functions flatten by default. The NaN reductions operate on the whole array. |
-| Chain operations and extract results | `.T`, `.dot()`, `.matmul()`, `.argsort()`, `.prod()`, `.var()`, `.std()`, `.item()`, `.tolist()`. |
+| Workflow                             | Numeric API                                                                                                                                                                   |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Create an array from a template      | `zeros_like`, `ones_like`, `full_like` preserve the template shape and dtype by default. CamelCase names are also available.                                                  |
+| Change shape or axis layout          | `reshape`, `ravel`, `transpose`, `squeeze`, `expand_dims`, `swapaxes`, `moveaxis`, `broadcast_to`. Reshape can infer one dimension denoted by `-1`.                           |
+| Sort or find distinct values         | `sort` and `argsort` default to the last axis. Pass `{ axis: null }` to flatten. Ties are stable and NaN sorts last. `unique` returns sorted values from the flattened input. |
+| Scan or reduce                       | `cumsum`, `cumprod`, `prod`, `var`, `nansum`, `nanmean`, `nanmin`, `nanmax`. The cumulative functions flatten by default. The NaN reductions operate on the whole array.      |
+| Chain operations and extract results | `.T`, `.dot()`, `.matmul()`, `.argsort()`, `.prod()`, `.var()`, `.std()`, `.item()`, `.tolist()`.                                                                             |
 
 Use `sort(a)` to get a sorted copy. Axis and direction options use TypeScript
 objects, and arithmetic follows Hazel Numeric dtype promotion.

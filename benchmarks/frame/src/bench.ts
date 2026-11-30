@@ -54,10 +54,10 @@ const TESTS: TestMeta[] = [
         sumBy(
           sales.filter((r) => r.status === 'completed' && r.currency === 'SEK'),
           (r) => r.storeId,
-          (r) => r.amountOre,
+          (r) => r.amountOre
         ),
         'storeId',
-        5,
+        5
       ),
   },
   {
@@ -68,10 +68,10 @@ const TESTS: TestMeta[] = [
         sumBy(
           sales.filter((r) => r.status === 'completed'),
           (r) => r.currency,
-          (r) => r.amountOre,
+          (r) => r.amountOre
         ),
         'currency',
-        Infinity,
+        Infinity
       ),
   },
   {
@@ -104,12 +104,14 @@ const TESTS: TestMeta[] = [
 
 async function main() {
   console.log(`\nHazelFrame vs SDA vs pandas vs danfo.js — ${TESTS.length} tests (warm query)\n`);
-  console.log(`Machine: ${os.cpus()[0]?.model ?? 'unknown'} | ${os.arch()} | Node ${process.version}`);
+  console.log(
+    `Machine: ${os.cpus()[0]?.model ?? 'unknown'} | ${os.arch()} | Node ${process.version}`
+  );
   console.log(`Rows:    ${N.toLocaleString()}`);
   console.log(`Timing:  PRIMARY = queryMs (lib+engine warm → read + query + rows)`);
   console.log(`         SECONDARY = cold wall-clock sample (spawn → exit), printed below`);
   console.log(
-    `I/O:     HazelFrame + SDA + pandas = Parquet; danfo.js = twin CSV (no Parquet reader)`,
+    `I/O:     HazelFrame + SDA + pandas = Parquet; danfo.js = twin CSV (no Parquet reader)`
   );
   console.log(`Engines: HazelFrame + SDA both DuckDB; pandas = pyarrow; danfo = JS in-memory\n`);
 
@@ -134,12 +136,8 @@ async function main() {
   runPandasProcess(parquet, TESTS[0].name);
   runDanfoProcess(csvPath, TESTS[0].name);
 
-  console.log(
-    '| Test               | HazelFrame | SDA       | pandas    | danfo.js  | Verified |',
-  );
-  console.log(
-    '| ------------------ | ---------: | --------: | --------: | --------: | -------- |',
-  );
+  console.log('| Test               | HazelFrame | SDA       | pandas    | danfo.js  | Verified |');
+  console.log('| ------------------ | ---------: | --------: | --------: | --------: | -------- |');
 
   const coldSample: Record<string, number> = {};
 
@@ -163,11 +161,11 @@ async function main() {
       }
 
       console.log(
-        `| ${t.name.padEnd(18)} | ${fmt(hf.queryMs).padStart(10)} | ${fmt(sda.queryMs).padStart(9)} | ${fmt(pd.queryMs).padStart(9)} | ${fmt(df.queryMs).padStart(9)} | ok       |`,
+        `| ${t.name.padEnd(18)} | ${fmt(hf.queryMs).padStart(10)} | ${fmt(sda.queryMs).padStart(9)} | ${fmt(pd.queryMs).padStart(9)} | ${fmt(df.queryMs).padStart(9)} | ok       |`
       );
     } catch (e) {
       console.log(
-        `| ${t.name.padEnd(18)} |          — |         — |         — |         — | FAIL     |`,
+        `| ${t.name.padEnd(18)} |          — |         — |         — |         — | FAIL     |`
       );
       console.error(`  ${e}\n`);
       process.exitCode = 1;
@@ -180,7 +178,7 @@ async function main() {
     console.log(
       `Cold sample (${TESTS[0].name}, spawn→exit): ` +
         `HF ${fmt(coldSample.hazel)} | SDA ${fmt(coldSample.sda)} | ` +
-        `pandas ${fmt(coldSample.pandas)} | danfo ${fmt(coldSample.danfo)}`,
+        `pandas ${fmt(coldSample.pandas)} | danfo ${fmt(coldSample.danfo)}`
     );
     console.log('Cold one-shot is boot-bound: HF ≈ SDA expected (same Node + DuckDB class).');
   }
@@ -197,11 +195,7 @@ type WorkerResult = { queryMs: number; coldMs: number; rows: AnyRow[] };
  * Fresh child for isolation. Scored time = worker queryMs (warm).
  * coldMs = parent wall-clock spawn→exit (secondary / footnote only).
  */
-function runChild(
-  label: string,
-  command: string,
-  args: string[],
-): WorkerResult {
+function runChild(label: string, command: string, args: string[]): WorkerResult {
   const t0 = process.hrtime.bigint();
   const r = spawnSync(command, args, {
     encoding: 'utf8',
@@ -259,7 +253,7 @@ function runDanfoProcess(csv: string, testName: string): WorkerResult {
 function sumBy<T>(
   rows: T[],
   keyFn: (r: T) => string,
-  valFn: (r: T) => number,
+  valFn: (r: T) => number
 ): Array<{ key: string; gross: number }> {
   const map = new Map<string, number>();
   for (const r of rows) {
@@ -269,24 +263,32 @@ function sumBy<T>(
   return [...map.entries()].map(([key, gross]) => ({ key, gross }));
 }
 
-function topN(
-  rows: Array<{ key: string; gross: number }>,
-  keyName: string,
-  n: number,
-): AnyRow[] {
+function topN(rows: Array<{ key: string; gross: number }>, keyName: string, n: number): AnyRow[] {
   return rows
     .map((r) => ({ [keyName]: r.key, gross: r.gross }))
     .sort(
       (a, b) =>
-        Number(b.gross) - Number(a.gross) ||
-        String(a[keyName]).localeCompare(String(b[keyName])),
+        Number(b.gross) - Number(a.gross) || String(a[keyName]).localeCompare(String(b[keyName]))
     )
     .slice(0, n);
 }
 
 async function generate(n: number, parquet: string): Promise<void> {
   const rng = mulberry32(SEED ^ n);
-  const stores = ['STH', 'MAL', 'GOT', 'UPP', 'VAX', 'ORE', 'LUL', 'KAL', 'HEL', 'JON', 'UMU', 'VIS'];
+  const stores = [
+    'STH',
+    'MAL',
+    'GOT',
+    'UPP',
+    'VAX',
+    'ORE',
+    'LUL',
+    'KAL',
+    'HEL',
+    'JON',
+    'UMU',
+    'VIS',
+  ];
   const base = Date.UTC(2024, 2, 11);
   const csv = parquet.replace(/\.parquet$/, '.csv');
   const out = fs.createWriteStream(csv);
@@ -312,7 +314,7 @@ async function generate(n: number, parquet: string): Promise<void> {
               TRY_CAST(amountOre AS BIGINT) AS amountOre,
               CAST(soldAt AS TIMESTAMP) AS soldAt
        FROM read_csv_auto('${csv.replace(/'/g, "''")}')
-     ) TO '${parquet.replace(/'/g, "''")}' (FORMAT PARQUET)`,
+     ) TO '${parquet.replace(/'/g, "''")}' (FORMAT PARQUET)`
   );
   conn.closeSync();
   instance.closeSync();
@@ -336,7 +338,7 @@ function check(name: string, got: AnyRow[], expected: AnyRow[]) {
   const norm = (rows: AnyRow[]) => JSON.stringify(rows);
   if (norm(got) !== norm(expected)) {
     throw new Error(
-      `${name} mismatch\n got: ${norm(got).slice(0, 280)}\n exp: ${norm(expected).slice(0, 280)}`,
+      `${name} mismatch\n got: ${norm(got).slice(0, 280)}\n exp: ${norm(expected).slice(0, 280)}`
     );
   }
 }

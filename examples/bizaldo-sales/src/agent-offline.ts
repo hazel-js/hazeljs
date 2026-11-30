@@ -28,7 +28,7 @@ async function main(): Promise<void> {
   runtime.registerAgentInstance('bizaldo-sales-agent', agent);
 
   const payload = JSON.parse(
-    fs.readFileSync(path.join(__dirname, '..', 'payloads', 'top-stores-last-week.json'), 'utf8'),
+    fs.readFileSync(path.join(__dirname, '..', 'payloads', 'top-stores-last-week.json'), 'utf8')
   ) as { datasetId: string; plan: unknown };
 
   const toolRows = decodeAgentRows(await agent.query_sales(payload));

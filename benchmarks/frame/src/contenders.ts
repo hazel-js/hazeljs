@@ -113,7 +113,7 @@ export async function runArquero(parquet: string): Promise<ContenderResult> {
     const conn = await instance.connect();
     const pq = parquet.replace(/'/g, "''");
     const reader = await conn.runAndReadAll(
-      `SELECT storeId, status, currency, amountOre FROM read_parquet('${pq}')`,
+      `SELECT storeId, status, currency, amountOre FROM read_parquet('${pq}')`
     );
     const objects = reader.getRowObjectsJS() as Array<Record<string, unknown>>;
     conn.closeSync();
@@ -121,7 +121,10 @@ export async function runArquero(parquet: string): Promise<ContenderResult> {
 
     const table = aq
       .from(objects)
-      .filter((d: { status: string; currency: string }) => d.status === 'completed' && d.currency === 'SEK')
+      .filter(
+        (d: { status: string; currency: string }) =>
+          d.status === 'completed' && d.currency === 'SEK'
+      )
       .groupby('storeId')
       .rollup({ gross: aq.op.sum('amountOre') })
       .orderby(aq.desc('gross'), 'storeId')
@@ -222,7 +225,7 @@ export async function runHazelFrameRecords(recordsPath: string): Promise<{
 
 /** Higher-cardinality store-by-day aggregation (returns row count + hash of sorted rows). */
 export async function runHazelFrameStoreDay(
-  parquet: string,
+  parquet: string
 ): Promise<{ ok: boolean; count: number; hash: string; wallMs: number; error?: string }> {
   const { createHash } = await import('crypto');
   const t0 = process.hrtime.bigint();

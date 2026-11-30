@@ -52,9 +52,9 @@ const orders = frame([
 ]).sortBy('id');
 
 const first = await orders.head(2).toRows(); // ids 1, 2
-const last = await orders.tail(2).toRows();  // ids 2, 3
+const last = await orders.tail(2).toRows(); // ids 2, 3
 const skipFirst = await orders.tail(-1).toRows(); // ids 2, 3
-const skipLast = await orders.head(-1).toRows();  // ids 1, 2
+const skipLast = await orders.head(-1).toRows(); // ids 1, 2
 ```
 
 Both methods default to five rows. Zero returns an empty result. A negative
@@ -103,18 +103,18 @@ File-backed queries let DuckDB scan the source; only the final result is materia
 
 ## Supported operations (v1)
 
-| Op                                 | Notes                                                                         |
-| ---------------------------------- | ----------------------------------------------------------------------------- |
-| `select(...cols)`                  | Column projection                                                             |
-| `filter(col, op, value?)`          | `eq`, `neq`, `lt`, `lte`, `gt`, `gte`, `isNull`, `isNotNull`                  |
-| `groupBy(...cols)`                 | Followed by `aggregate`                                                       |
-| `aggregate({ alias: sum\|count })` | `sum` over `number`/`bigint`; `count` counts rows even when measures are null |
-| `sortBy` / `thenBy`                | Multi-column sort                                                             |
-| `limit(n)`                         | Applied in call order (limit-before-filter ≠ limit-after-filter)              |
+| Op                                 | Notes                                                                                          |
+| ---------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `select(...cols)`                  | Column projection                                                                              |
+| `filter(col, op, value?)`          | `eq`, `neq`, `lt`, `lte`, `gt`, `gte`, `isNull`, `isNotNull`                                   |
+| `groupBy(...cols)`                 | Followed by `aggregate`                                                                        |
+| `aggregate({ alias: sum\|count })` | `sum` over `number`/`bigint`; `count` counts rows even when measures are null                  |
+| `sortBy` / `thenBy`                | Multi-column sort                                                                              |
+| `limit(n)`                         | Applied in call order (limit-before-filter ≠ limit-after-filter)                               |
 | `head(n = 5)` / `tail(n = 5)`      | Select the first or last rows in query order. Negative counts drop rows from the opposite end. |
-| `toRows()`                         | Async materialization                                                         |
-| `summarizeNumericColumn(col)`      | Computes one aggregate row for a `number` column in DuckDB                    |
-| `toPlan()` / `serialize()`         | Immutable plan for agent transport                                            |
+| `toRows()`                         | Async materialization                                                                          |
+| `summarizeNumericColumn(col)`      | Computes one aggregate row for a `number` column in DuckDB                                     |
+| `toPlan()` / `serialize()`         | Immutable plan for agent transport                                                             |
 
 Builders return **new** immutable queries (safe branching).
 

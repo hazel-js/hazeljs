@@ -43,10 +43,7 @@ function loadExpected(size: number): Top5Row[] {
   return raw.top5;
 }
 
-async function runInProcess(
-  contender: string,
-  parquet: string,
-): Promise<ContenderResult> {
+async function runInProcess(contender: string, parquet: string): Promise<ContenderResult> {
   if (contender === 'hazelframe') return runHazelFrameParquet(parquet);
   if (contender === 'duckdb-direct') return runDuckDBDirect(parquet);
   if (contender === 'arquero') return runArquero(parquet);
@@ -103,7 +100,7 @@ async function main(): Promise<void> {
     for (let t = 0; t < warmup + trials; t++) {
       // Rotate contender order
       const order = [...contenders].sort(
-        (a, b) => ((a.charCodeAt(0) + t) % 7) - ((b.charCodeAt(0) + t) % 7),
+        (a, b) => ((a.charCodeAt(0) + t) % 7) - ((b.charCodeAt(0) + t) % 7)
       );
       for (const c of order) {
         console.log(`[${mode}] size=${size} trial=${t} contender=${c}`);
@@ -134,7 +131,7 @@ async function main(): Promise<void> {
     // Store-by-day workload correctness (DuckDB SQL; compares to generation hash)
     try {
       const expectedMeta = JSON.parse(
-        fs.readFileSync(dataPath(`expected_${size}.json`), 'utf8'),
+        fs.readFileSync(dataPath(`expected_${size}.json`), 'utf8')
       ) as { storeDayHash: string; storeDayCount: number };
       const sd = await runHazelFrameStoreDay(parquet);
       const verified = sd.ok && sd.hash === expectedMeta.storeDayHash;
@@ -215,10 +212,7 @@ async function main(): Promise<void> {
 
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
   const rawFile = resultsPath('raw', `${mode}-${stamp}.json`);
-  fs.writeFileSync(
-    rawFile,
-    JSON.stringify({ hardware, mode, trials: allTrials }, null, 2),
-  );
+  fs.writeFileSync(rawFile, JSON.stringify({ hardware, mode, trials: allTrials }, null, 2));
 
   // Summary table
   const lines: string[] = [];
@@ -226,7 +220,9 @@ async function main(): Promise<void> {
   lines.push('');
   lines.push(`Generated: ${new Date().toISOString()}`);
   lines.push('');
-  lines.push(`Hardware: ${hardware.model} | ${hardware.arch} | ${hardware.cpus} CPUs | Node ${hardware.node}`);
+  lines.push(
+    `Hardware: ${hardware.model} | ${hardware.arch} | ${hardware.cpus} CPUs | Node ${hardware.node}`
+  );
   lines.push('');
   lines.push('| Size | Contender | Workload | Median ms | Peak RSS (MB) | Verified | Status |');
   lines.push('| ---: | --- | --- | ---: | ---: | --- | --- |');
@@ -238,7 +234,13 @@ async function main(): Promise<void> {
     groups.get(key)!.push(t);
   }
 
-  const medians: Array<{ key: string; median: number; verified: boolean; contender: string; size: number }> = [];
+  const medians: Array<{
+    key: string;
+    median: number;
+    verified: boolean;
+    contender: string;
+    size: number;
+  }> = [];
 
   for (const [key, ts] of groups) {
     const [size, contender, workload] = key.split('|');
@@ -254,10 +256,16 @@ async function main(): Promise<void> {
           : 'unrun';
     const med = times.length ? median(times) : NaN;
     lines.push(
-      `| ${size} | ${contender} | ${workload} | ${Number.isFinite(med) ? med.toFixed(1) : '—'} | ${peak ? (peak / 1024 / 1024).toFixed(1) : '—'} | ${okTrials.length}/${ts.length} | ${status} |`,
+      `| ${size} | ${contender} | ${workload} | ${Number.isFinite(med) ? med.toFixed(1) : '—'} | ${peak ? (peak / 1024 / 1024).toFixed(1) : '—'} | ${okTrials.length}/${ts.length} | ${status} |`
     );
     if (Number.isFinite(med)) {
-      medians.push({ key, median: med, verified: okTrials.length > 0, contender, size: Number(size) });
+      medians.push({
+        key,
+        median: med,
+        verified: okTrials.length > 0,
+        contender,
+        size: Number(size),
+      });
     }
   }
 
@@ -266,7 +274,7 @@ async function main(): Promise<void> {
   lines.push('');
   for (const size of sizes) {
     const baseline = medians.find(
-      (m) => m.size === size && m.contender === 'duckdb-direct' && m.verified,
+      (m) => m.size === size && m.contender === 'duckdb-direct' && m.verified
     );
     if (!baseline) {
       lines.push(`- size ${size}: no verified duckdb-direct baseline`);

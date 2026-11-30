@@ -49,9 +49,7 @@
       },
       {
         "type": "groupBy",
-        "columns": [
-          "storeId"
-        ]
+        "columns": ["storeId"]
       },
       {
         "type": "aggregate",
