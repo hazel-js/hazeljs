@@ -35,7 +35,7 @@
     "clean": "rm -rf dist"
   },
   "dependencies": {
-    "@hazeljs/numeric": "2.2.0"
+    "@hazeljs/numeric": "^2.2.0"
   },
   "peerDependencies": {
     "@hazeljs/frame": "^2.2.0"

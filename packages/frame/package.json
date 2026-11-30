@@ -29,7 +29,7 @@
     "typescript": "^6.0.3"
   },
   "peerDependencies": {
-    "@hazeljs/agent": "^2.1.3"
+    "@hazeljs/agent": "^2.2.0"
   },
   "peerDependenciesMeta": {
     "@hazeljs/agent": {
