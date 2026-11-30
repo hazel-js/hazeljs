@@ -2,24 +2,55 @@
 
 Run TypeScript notebooks in a local browser workspace powered by Node.js.
 
-## Try the Frame notebook
+[![npm version](https://img.shields.io/npm/v/@hazeljs/notebook.svg)](https://www.npmjs.com/package/@hazeljs/notebook)
+[![npm downloads](https://img.shields.io/npm/dm/@hazeljs/notebook)](https://www.npmjs.com/package/@hazeljs/notebook)
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://www.apache.org/licenses/LICENSE-2.0)
 
-From the HazelJS repository root, with the workspace dependencies installed:
+## Features
+
+- **Browser workspace** – Edit and run TypeScript cells in a local notebook.
+- **Ordered execution** – Run the entire notebook or rerun through a selected cell with shared variables and imports.
+- **Tabular output** – Display arrays of records, page through results, and download available rows as CSV.
+- **Portable notebooks** – Export your work as a `.hnb.json` file and reopen it from the command line.
+- **Node.js integration** – Use top-level `await`, local modules, and npm packages installed in your project.
+
+## Installation
 
 ```bash
-npm run build --workspace=@hazeljs/frame
-npm --prefix benchmarks/frame run notebook:ui
+npm install @hazeljs/notebook
 ```
 
-Open the URL printed in the terminal. The demo uses `@hazeljs/frame` to query
-10,000 fictional students, preview the roster, rank scores, and compare classes.
+Requires **Node.js 20 or later**.
 
-## Start a notebook
+## Quick Start
 
-Build the package with `npm run build --workspace=@hazeljs/notebook`. Run
-`node packages/notebook/dist/cli.js` for a blank notebook, or pass a
-`.hnb.json` file to launch it. The executable is `hazel-notebook` when
-installed as a package. Use `--port` to choose a different port.
+Start a blank notebook from your project directory.
+
+```bash
+npm exec -- hazel-notebook
+```
+
+Open the URL printed in the terminal. Add a TypeScript cell, paste the example,
+and select **Run all** to display a table.
+
+```typescript
+const scores = [
+  { student: 'Ari', score: 92 },
+  { student: 'Jo', score: 81 },
+  { student: 'Sam', score: 87 },
+];
+
+display(scores.filter(({ score }) => score >= 85));
+```
+
+Export the notebook from the toolbar. To reopen the saved file on a specific
+port, pass its path and `--port`.
+
+```bash
+npm exec -- hazel-notebook ./scores.hnb.json --port 4322
+```
+
+## Running and Saving Cells
 
 - **Run all** runs each cell in order. **Run through** or **Shift+Enter**
   reruns the notebook from the first cell through that cell. Earlier cells may
@@ -36,7 +67,7 @@ installed as a package. Use `--port` to choose a different port.
 - Imports and relative paths resolve from the notebook file's directory, or
   from the current working directory for a blank notebook.
 
-## Keyboard navigation
+## Keyboard Navigation
 
 Open **Shortcuts** in the toolbar for the full list. Press **Esc** in a cell to
 return to the outline, use **↑** and **↓** to select a cell, and press **Enter**
@@ -46,3 +77,30 @@ Linux or **⌘+Shift+Enter** on macOS runs all cells.
 
 The server binds to loopback. Run only code you trust. Each run uses a new
 Node.js process with access to your local files, environment, and network.
+
+## Examples
+
+The [Frame student notebook](https://github.com/hazel-js/hazeljs/blob/main/benchmarks/frame/students.hnb.json)
+uses `@hazeljs/frame` to query 10,000 fictional students, preview the roster, rank
+scores, and compare classes. From a HazelJS source checkout, install the root
+and benchmark dependencies, then run the demo.
+
+```bash
+npm ci
+npm run build --workspace=@hazeljs/frame
+npm --prefix benchmarks/frame ci
+npm --prefix benchmarks/frame run notebook:ui
+```
+
+Open the URL printed in the terminal to edit and run the cells.
+
+## License
+
+Apache-2.0
+
+## Links
+
+- [Documentation](https://hazeljs.ai/docs/packages/notebook)
+- [GitHub](https://github.com/hazel-js/hazeljs)
+- [Issues](https://github.com/hazel-js/hazeljs/issues)
+- [Homepage](https://hazeljs.ai)

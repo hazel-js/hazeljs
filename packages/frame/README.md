@@ -1,10 +1,21 @@
 # @hazeljs/frame
 
-Typed DataFrame library for HazelJS and Node.js. Query construction is synchronous; execution is asynchronous. The v1 engine is [DuckDB Neo](https://www.npmjs.com/package/@duckdb/node-api) (`@duckdb/node-api@2.0.1-r.1`).
+Typed DataFrame queries over JavaScript records, CSV, and Parquet, powered by DuckDB.
 
-Standalone: install and query without initializing HazelJS, Python, or Arquero.
+[![npm version](https://img.shields.io/npm/v/@hazeljs/frame.svg)](https://www.npmjs.com/package/@hazeljs/frame)
+[![npm downloads](https://img.shields.io/npm/dm/@hazeljs/frame)](https://www.npmjs.com/package/@hazeljs/frame)
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://www.apache.org/licenses/LICENSE-2.0)
 
-## Install
+## Features
+
+- **Typed queries** – Select, filter, group, aggregate, and sort with an immutable query builder.
+- **File-backed execution** – Query CSV and Parquet in DuckDB and materialize the result as JavaScript rows.
+- **Pandas-style row selection** – Preview or slice results with `head()` and `tail()`.
+- **Exact integer totals** – Use bigint columns for currency in minor units or other large integers.
+- **Agent integration** – Execute versioned query plans over host-registered datasets with column and row scope.
+- **Statistics** – Summarize numeric columns in DuckDB or use the [Stats Frame adapters](https://hazeljs.ai/docs/packages/stats#analyze-frame-queries).
+
+## Installation
 
 ```bash
 npm install @hazeljs/frame
@@ -12,7 +23,9 @@ npm install @hazeljs/frame
 
 Requires **Node.js ≥ 20**. Native DuckDB bindings ship for darwin-arm64/x64, linux arm64/x64 (glibc/musl), and windows x64/arm64.
 
-## First query
+Frame runs as a standalone Node.js library. It uses [DuckDB Neo](https://www.npmjs.com/package/@duckdb/node-api) through `@duckdb/node-api@2.0.1-r.1`.
+
+## Quick Start
 
 ```ts
 import { frame, sum } from '@hazeljs/frame';
@@ -37,8 +50,7 @@ const topStores = await frame(sales)
 // [{ storeId: 'STH', grossSalesOre: 6000n }, { storeId: 'MAL', grossSalesOre: 2300n }]
 ```
 
-Same idea as pandas `filter → groupby → sum → sort → head`.
-Runnable walkthrough: [`examples/bizaldo-sales`](../../examples/bizaldo-sales).
+Build the query synchronously and call `.toRows()` to execute it asynchronously. See the [Bizaldo sales walkthrough](https://github.com/hazel-js/hazeljs/tree/main/examples/bizaldo-sales) for a runnable example.
 
 ## Select the first or last rows
 
@@ -101,7 +113,7 @@ const rows = await fromParquet('./sales.parquet', {
 
 File-backed queries let DuckDB scan the source; only the final result is materialized in JavaScript.
 
-## Supported operations (v1)
+## API Overview
 
 | Op                                 | Notes                                                                                          |
 | ---------------------------------- | ---------------------------------------------------------------------------------------------- |
@@ -119,7 +131,7 @@ File-backed queries let DuckDB scan the source; only the final result is materia
 Builders return **new** immutable queries (safe branching).
 
 For the full Stats descriptive result and missing-value policies, use the
-[Stats Frame adapters](../stats/README.md#frame-queries).
+[Stats Frame adapters](https://hazeljs.ai/docs/packages/stats#analyze-frame-queries).
 
 ## Type conventions
 
@@ -140,22 +152,38 @@ import {
   DatasetRegistry,
   runRegisteredQuery,
   decodeToolRows,
-  frame,
+  PLAN_VERSION,
+  sum,
 } from '@hazeljs/frame';
 
 const registry = new DatasetRegistry();
 registry.register({
   id: 'sales',
-  source: frame(rows)._source,
-  allowedColumns: ['storeId', 'status', 'currency', 'amountOre', 'merchantId'],
+  source: {
+    type: 'records',
+    schema: { storeId: 'string', merchantId: 'string', amountOre: 'bigint' },
+    rows: [
+      { storeId: 'STH', merchantId: 'bizaldo', amountOre: 4500n },
+      { storeId: 'STH', merchantId: 'another-merchant', amountOre: 8000n },
+    ],
+  },
+  allowedColumns: ['storeId', 'amountOre'],
   scope: { column: 'merchantId', value: 'bizaldo' },
 });
 
 const result = await runRegisteredQuery(registry, {
   datasetId: 'sales',
-  plan: /* QueryPlan JSON — no SQL, paths, or URLs */,
+  plan: {
+    version: PLAN_VERSION,
+    schema: { storeId: 'string', amountOre: 'bigint' },
+    ops: [
+      { type: 'groupBy', columns: ['storeId'] },
+      { type: 'aggregate', aggregations: { grossOre: sum('amountOre') } },
+    ],
+  },
 });
 const rows = decodeToolRows(result.rows);
+// [{ storeId: 'STH', grossOre: 4500n }]
 ```
 
 Bigints crossing the JSON boundary use:
@@ -164,7 +192,7 @@ Bigints crossing the JSON boundary use:
 { "__hazel_bigint": "9007199254740993" }
 ```
 
-See `examples/bizaldo-sales` for a full `@Agent` + `@Tool` offline demo (no LLM key).
+See the [Bizaldo sales example](https://github.com/hazel-js/hazeljs/tree/main/examples/bizaldo-sales) for an offline `@Agent` and `@Tool` demo.
 
 ## Semantics notes
 
@@ -186,7 +214,7 @@ python3 -m venv .venv && .venv/bin/pip install pandas pyarrow
 npm start                # HazelFrame vs pandas on 100k rows
 ```
 
-See [`benchmarks/frame`](../../benchmarks/frame) for details.
+See the [benchmark source](https://github.com/hazel-js/hazeljs/tree/main/benchmarks/frame) and [comparison results](https://hazeljs.ai/compare/frame-performance).
 
 ## Scripts
 
@@ -199,3 +227,10 @@ npm run test:types --workspace=@hazeljs/frame
 ## License
 
 Apache-2.0
+
+## Links
+
+- [Documentation](https://hazeljs.ai/docs/packages/frame)
+- [GitHub](https://github.com/hazel-js/hazeljs)
+- [Issues](https://github.com/hazel-js/hazeljs/issues)
+- [Homepage](https://hazeljs.ai)

@@ -1,20 +1,28 @@
 # @hazeljs/numeric
 
-**Hazel Numeric — High-performance numerical computing for TypeScript.**
+NumPy-inspired arrays, linear algebra, and seeded random sampling for TypeScript.
 
-From multidimensional arrays to hardware-accelerated numerical operations, without leaving the TypeScript ecosystem.
+[![npm version](https://img.shields.io/npm/v/@hazeljs/numeric.svg)](https://www.npmjs.com/package/@hazeljs/numeric)
+[![npm downloads](https://img.shields.io/npm/dm/@hazeljs/numeric)](https://www.npmjs.com/package/@hazeljs/numeric)
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://www.apache.org/licenses/LICENSE-2.0)
 
-Hazel Numeric ships a portable **TypedArray-backed NDArray** with NumPy-inspired
-APIs and a **TypeScript** backend. The package requires Node.js 20 or later and
-has zero npm runtime dependencies.
+## Features
 
-## Install
+- **TypedArray-backed arrays** – Create multidimensional arrays with explicit dtypes, shapes, strides, and views.
+- **Array operations** – Broadcast arithmetic, reshape data, sort or mask values, and compute reductions.
+- **Linear algebra** – Multiply matrices, solve linear systems, and compute LU, QR, Cholesky, or SVD.
+- **Seeded sampling** – Reproduce simulations and randomized tests.
+- **Portable TypeScript backend** – Use the bundled backend or register a backend for supported operations.
+
+## Installation
 
 ```bash
 npm install @hazeljs/numeric
 ```
 
-## Quick start
+Requires **Node.js 20 or later**. Numeric has zero npm runtime dependencies.
+
+## Quick Start
 
 ```typescript
 import { array, zeros, add, matmul, random, stats } from '@hazeljs/numeric';
@@ -37,7 +45,7 @@ const C = matmul(A.add(1), B);
 console.log(stats.describe(array([10, 20, 30, 40, 50])));
 ```
 
-## NumPy migration (snippet)
+## NumPy Migration
 
 ```python
 import numpy as np
@@ -79,14 +87,14 @@ console.log(kept.toArray()); // [[0, 0, 0], [4, 5, 6]]
 Use `sort(a)` to get a sorted copy. Axis and direction options use TypeScript
 objects, and arithmetic follows Hazel Numeric dtype promotion.
 
-### Known differences (Phase 1)
+### Dtypes and Variance
 
 - `int64` and `uint64` use BigInt TypedArrays. Float-based operations reject
   BigInt inputs that cannot be converted exactly to the working float dtype.
 - Sparse arrays, FFT, and hardware-specific backends are on the roadmap.
 - Variance / `stats.describe` use **population** variance (`ddof=0`) by default.
 
-## Phase 1 surface
+## API Overview
 
 | Area                            | Status                                          |
 | ------------------------------- | ----------------------------------------------- |
@@ -98,7 +106,7 @@ objects, and arithmetic follows Hazel Numeric dtype promotion.
 | Seeded RNG                      | Stable (not CSPRNG)                             |
 | Native / WASM / GPU             | Roadmap                                         |
 
-See [docs/adr](docs/adr) for architecture decisions.
+See the [architecture decision records](https://github.com/hazel-js/hazeljs/tree/main/packages/numeric/docs/adr).
 
 ## Linear solves and decompositions
 
@@ -148,3 +156,11 @@ an individual call. `explain` reports the chosen backend and estimates input sto
 ## License
 
 Apache-2.0
+
+## Links
+
+- [Documentation](https://hazeljs.ai/docs/packages/numeric)
+- [GitHub](https://github.com/hazel-js/hazeljs)
+- [Issues](https://github.com/hazel-js/hazeljs/issues)
+- [Homepage](https://hazeljs.ai)
+- [Benchmarks](https://hazeljs.ai/compare/numeric-performance)

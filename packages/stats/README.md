@@ -1,20 +1,29 @@
 # @hazeljs/stats
 
-High-performance statistical computing for TypeScript. Includes descriptive
-statistics, distributions, hypothesis tests, correlation, confidence intervals,
-effect sizes, regression, and bootstrap resampling.
+Statistical computing for TypeScript, from descriptive summaries and inference to regression and streaming analysis.
 
-**Depends on** [`@hazeljs/numeric`](../numeric) for arrays and reductions.
+[![npm version](https://img.shields.io/npm/v/@hazeljs/stats.svg)](https://www.npmjs.com/package/@hazeljs/stats)
+[![npm downloads](https://img.shields.io/npm/dm/@hazeljs/stats)](https://www.npmjs.com/package/@hazeljs/stats)
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://www.apache.org/licenses/LICENSE-2.0)
 
-**Does not depend on** `@hazeljs/core`, Python, or LLMs at runtime.
+## Features
 
-## Install
+- **Descriptive statistics and distributions** – Summarize samples and evaluate densities, probabilities, and quantiles.
+- **Inference** – Run hypothesis tests and calculate correlation, confidence intervals, and effect sizes.
+- **Regression and resampling** – Fit OLS and generalized linear models or estimate intervals with seeded bootstrap.
+- **Frame integration** – Compute descriptive summaries in DuckDB or collect aligned numeric columns for analysis.
+- **Streaming statistics** – Accumulate and merge summaries and covariance in fixed memory.
+- **SciPy-style entry points** – Use familiar names such as `ttest_ind`, `rankdata`, and `zscore`.
+
+## Installation
 
 ```bash
-npm install @hazeljs/stats @hazeljs/numeric
+npm install @hazeljs/stats
 ```
 
-## Quick start
+Requires **Node.js 20 or later**. Stats installs [`@hazeljs/numeric`](https://hazeljs.ai/docs/packages/numeric) as a runtime dependency. Install Numeric directly when your application imports it.
+
+## Quick Start
 
 ```ts
 import {
@@ -34,7 +43,7 @@ const d = effectSize.cohensD([1, 2, 3], [4, 5, 6]);
 const p = distributions.normal.cdf(1.96);
 ```
 
-### Inputs and `nanPolicy`
+## Inputs and `nanPolicy`
 
 Accepted inputs: `number[] | Float64Array | Float32Array | NDArray`.
 
@@ -44,7 +53,7 @@ describe([1, NaN, 3], { nanPolicy: 'raise' }); // throws
 describe([1, NaN, 3], { nanPolicy: 'propagate' }); // NaN results
 ```
 
-### Distributions
+## Distributions
 
 Object API: `pdf` / `logPdf` (or `pmf` / `logPmf`), `cdf`, `sf`, `ppf`, `mean`, `variance`, `sample`.
 
@@ -59,7 +68,7 @@ Gamma / exponential use **scale** parameterization (`rate = 1/scale`). Exponenti
 distributions.normal.sample(0, 1, { size: 100, seed: 42 });
 ```
 
-### Hypothesis tests
+## Hypothesis Tests
 
 Results are `StatisticalTestResult` with `statistic`, `pValue`, `rejectNull`, optional CI / effect size, `assumptions`, and `warnings`.
 
@@ -75,7 +84,7 @@ Variance / SEM in `describe` use explicit `ddof` (default **1** = sample). Quant
 Use `meanAndVariance(values, ddof?)` when you need both values from a
 `Float64Array`. It computes the mean once and defaults to sample variance.
 
-### Regression
+## Regression
 
 ```ts
 import { regression } from '@hazeljs/stats';
@@ -97,7 +106,7 @@ GLM families are Gaussian with the identity link, binomial with the logit link f
 Poisson fits use iteratively reweighted least squares. Regression returns coefficient
 standard errors and two-sided p-values. A nonconvergent GLM raises `NumericalError`.
 
-### Bootstrap
+## Bootstrap
 
 ```ts
 import { bootstrap, mean } from '@hazeljs/stats';
@@ -115,7 +124,7 @@ scalar statistic. It supports percentile and basic intervals, and returns the or
 estimate, standard error, interval, and distribution of resampled statistics in draw order.
 Supply a seed or a Numeric random generator for reproducible results.
 
-### Frame queries
+## Frame Queries
 
 Install `@hazeljs/frame` alongside Stats to use the optional `@hazeljs/stats/frame` entry point.
 
@@ -147,7 +156,7 @@ with one position per result row and `NaN` for SQL `NULL`. Use `.sortBy()` when 
 row order matters. Both adapters accept columns declared as `number`. For CSV and
 Parquet, supply a schema declaring the columns you want to analyze.
 
-### Streaming statistics
+## Streaming Statistics
 
 ```ts
 import { OnlineCovariance, OnlineStats } from '@hazeljs/stats';
@@ -178,7 +187,7 @@ adjustment. Undefined estimates are `NaN`. An update throws `NumericalError` if
 the observation count or an accumulated moment exceeds the numeric range.
 The accumulators use pairwise central moment updates. [Pébay, SAND2008-6212](https://www.osti.gov/servlets/purl/1028931/)
 
-## SciPy migration notes
+## SciPy Migration
 
 The package root and `stats` namespace expose SciPy-style entry points. They
 use HazelJS option objects and return HazelJS results, with one sample per
@@ -228,7 +237,9 @@ The test suite uses committed SciPy and statsmodels JSON reference fixtures in
 `python3 scripts/generate_phase_two_fixtures.py` from the package directory with
 SciPy and statsmodels installed. The TypeScript test suite runs directly from the JSON.
 
-The [Stats benchmark suite](../../benchmarks/stats/README.md) covers batch statistics,
+## Benchmarks
+
+The [Stats benchmark suite](https://github.com/hazel-js/hazeljs/tree/main/benchmarks/stats) covers batch statistics,
 regression, inference, resampling, Frame pushdown, and streaming.
 
 ## Phase roadmap
@@ -244,3 +255,11 @@ regression, inference, resampling, Frame pushdown, and streaming.
 ## License
 
 Apache-2.0
+
+## Links
+
+- [Documentation](https://hazeljs.ai/docs/packages/stats)
+- [GitHub](https://github.com/hazel-js/hazeljs)
+- [Issues](https://github.com/hazel-js/hazeljs/issues)
+- [Homepage](https://hazeljs.ai)
+- [Benchmark results](https://hazeljs.ai/compare/stats-performance)
