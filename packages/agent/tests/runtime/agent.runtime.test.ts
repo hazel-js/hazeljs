@@ -77,10 +77,52 @@ describe('AgentRuntime', () => {
   });
 
   describe.each(['execute', 'executeStream'] as const)('%s agent defaults', (method) => {
-    it.each([false, true])(
-      'honors decorator settings and per-call overrides (%s)',
-      async (override) => {
-        @Agent({ name: 'capped', description: 'Capped agent', maxSteps: 2, enableMemory: false })
+    it.each([
+      {
+        source: 'decorator settings',
+        agentMaxSteps: 2,
+        agentMemory: false,
+        defaultMaxSteps: 5,
+        options: undefined,
+        maxSteps: 2,
+        loadsMemory: false,
+      },
+      {
+        source: 'per-call overrides',
+        agentMaxSteps: 2,
+        agentMemory: false,
+        defaultMaxSteps: 5,
+        options: { maxSteps: 3, enableMemory: true },
+        maxSteps: 3,
+        loadsMemory: true,
+      },
+      {
+        source: 'runtime settings',
+        agentMaxSteps: undefined,
+        agentMemory: undefined,
+        defaultMaxSteps: 5,
+        options: { enableMemory: false },
+        maxSteps: 5,
+        loadsMemory: false,
+      },
+      {
+        source: 'built-in defaults',
+        agentMaxSteps: undefined,
+        agentMemory: undefined,
+        defaultMaxSteps: undefined,
+        options: undefined,
+        maxSteps: 10,
+        loadsMemory: true,
+      },
+    ])(
+      'honors $source',
+      async ({ agentMaxSteps, agentMemory, defaultMaxSteps, options, maxSteps, loadsMemory }) => {
+        @Agent({
+          name: 'capped',
+          description: 'Capped agent',
+          maxSteps: agentMaxSteps,
+          enableMemory: agentMemory,
+        })
         class CappedAgent {
           @Tool({ description: 'Returns pong', parameters: [] })
           ping() {
@@ -102,7 +144,7 @@ describe('AgentRuntime', () => {
           jest.spyOn(memoryManager, 'addMessage').mockResolvedValue('message-id'),
         ];
         const runtime = new AgentRuntime({
-          defaultMaxSteps: 5,
+          defaultMaxSteps,
           enableRetry: false,
           llmProvider: { chat },
           memoryManager,
@@ -110,8 +152,6 @@ describe('AgentRuntime', () => {
         runtime.registerAgent(CappedAgent);
         runtime.registerAgentInstance('capped', new CappedAgent());
 
-        const options = override ? { maxSteps: 3, enableMemory: true } : undefined;
-        const maxSteps = override ? 3 : 2;
         const message = `Maximum steps (${maxSteps}) exceeded`;
         if (method === 'execute') {
           await expect(runtime.execute('capped', 'go', options)).rejects.toThrow(message);
@@ -126,8 +166,8 @@ describe('AgentRuntime', () => {
           });
         }
         expect(chat).toHaveBeenCalledTimes(maxSteps);
-        expect(memoryManager.getConversationHistory).toHaveBeenCalledTimes(override ? 1 : 0);
-        if (!override) {
+        expect(memoryManager.getConversationHistory).toHaveBeenCalledTimes(loadsMemory ? 1 : 0);
+        if (!loadsMemory) {
           for (const memoryMethod of memoryCalls) {
             expect(memoryMethod).not.toHaveBeenCalled();
           }
