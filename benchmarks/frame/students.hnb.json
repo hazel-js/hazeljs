@@ -1,0 +1,30 @@
+{
+  "title": "Student exam results",
+  "cells": [
+    {
+      "id": "load",
+      "title": "Load the student roster",
+      "source": "import { count, fromCsv, sum } from '@hazeljs/frame';\n\nconst students = fromCsv('./fixtures/students.csv', {\n  schema: {\n    studentId: 'number',\n    name: 'string',\n    className: 'string',\n    examScore: 'number',\n  },\n});\n\nconst roster = students.sortBy('studentId');\ndisplay(await roster.head(5).toRows());"
+    },
+    {
+      "id": "tail",
+      "title": "Preview the last five students",
+      "source": "display(await roster.tail(5).toRows());"
+    },
+    {
+      "id": "ranking",
+      "title": "Rank the top exam scores",
+      "source": "const leaders = await students\n  .sortBy('examScore', 'desc')\n  .thenBy('studentId', 'asc')\n  .head(3)\n  .select('studentId', 'name', 'className', 'examScore')\n  .toRows();\n\ndisplay(leaders);"
+    },
+    {
+      "id": "averages",
+      "title": "Compare class averages",
+      "source": "const classTotals = await students\n  .groupBy('className')\n  .aggregate({ studentCount: count(), totalScore: sum('examScore') })\n  .sortBy('className')\n  .toRows();\n\ndisplay(classTotals.map(({ className, studentCount, totalScore }) => ({\n  className,\n  studentCount: Number(studentCount),\n  averageScore: totalScore === null ? null : (Number(totalScore) / Number(studentCount)).toFixed(2),\n})));"
+    },
+    {
+      "id": "review",
+      "title": "Find students who may need support",
+      "source": "const reviewThreshold: number = 75;\nconst studentsForReview = await students\n  .filter('examScore', 'lt', reviewThreshold)\n  .sortBy('examScore')\n  .thenBy('studentId', 'asc')\n  .head(10)\n  .select('studentId', 'name', 'className', 'examScore')\n  .toRows();\n\ndisplay(studentsForReview);"
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "name": "bizaldo-sales-frame-example",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Simple Bizaldo sales example for @hazeljs/frame (pandas-style)",
+  "scripts": {
+    "start": "ts-node src/example.ts",
+    "example": "ts-node src/example.ts",
+    "agent": "ts-node src/agent-offline.ts",
+    "build": "tsc"
+  },
+  "dependencies": {
+    "@hazeljs/agent": "file:../../packages/agent",
+    "@hazeljs/core": "file:../../packages/core",
+    "@hazeljs/frame": "file:../../packages/frame"
+  },
+  "devDependencies": {
+    "@types/node": "^20.19.39",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.9.3"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

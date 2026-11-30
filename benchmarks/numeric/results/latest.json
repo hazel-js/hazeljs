@@ -1,0 +1,46 @@
+{
+  "machine": "Apple M3 Max",
+  "arch": "arm64",
+  "node": "v23.10.0",
+  "n": 512,
+  "mode": "warm",
+  "results": [
+    {
+      "op": "vector_add",
+      "hazelMedianMs": 0.08416599999998198,
+      "mathjsMedianMs": 0.08008400000005622,
+      "mlMatrixMedianMs": null,
+      "verified": true
+    },
+    {
+      "op": "dot",
+      "hazelMedianMs": 0.01987500000007003,
+      "mathjsMedianMs": 0.08795799999995779,
+      "mlMatrixMedianMs": null,
+      "verified": true
+    },
+    {
+      "op": "matmul",
+      "hazelMedianMs": 72.96662500000002,
+      "mathjsMedianMs": 386.8895000000002,
+      "mlMatrixMedianMs": 102.75845800000002,
+      "verified": true
+    },
+    {
+      "op": "solve",
+      "n": 128,
+      "hazelMedianMs": 1.0339579999999842,
+      "mathjsMedianMs": 8.510291999999936,
+      "mlMatrixMedianMs": 1.0711670000000595,
+      "verified": true
+    },
+    {
+      "op": "svd",
+      "n": 48,
+      "hazelMedianMs": 2.931083000000399,
+      "mathjsMedianMs": null,
+      "mlMatrixMedianMs": 1.5974169999999503,
+      "verified": true
+    }
+  ]
+}

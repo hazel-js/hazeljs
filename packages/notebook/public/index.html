@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#fcfdfc" />
+    <title>HazelJS Notebook</title>
+    <link rel="stylesheet" href="/styles.css" />
+    <script src="/app.js" defer></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to notebook</a>
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-icon" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+        <span
+          >Hazel<span class="brand-light">JS</span
+          ><span class="brand-divider"></span> Notebook</span
+        >
+      </div>
+      <div class="toolbar">
+        <span class="runtime"><i aria-hidden="true"></i> Local Node.js</span>
+        <button
+          id="show-shortcuts"
+          class="button"
+          type="button"
+          aria-label="Keyboard shortcuts"
+          aria-haspopup="dialog"
+          title="Keyboard shortcuts"
+        >
+          <span aria-hidden="true">⌨</span><span class="desktop-label">Shortcuts</span>
+        </button>
+        <button id="download" class="button" type="button" disabled>
+          Export<span class="desktop-label"> notebook</span>
+        </button>
+        <button
+          id="run-all"
+          class="button primary"
+          type="button"
+          aria-keyshortcuts="Control+Shift+Enter Meta+Shift+Enter"
+          disabled
+        >
+          <span class="play" aria-hidden="true">▶</span> Run all
+        </button>
+      </div>
+    </header>
+    <div class="workspace">
+      <aside class="sidebar">
+        <nav aria-label="Notebook cells">
+          <div class="sidebar-heading"><span>Outline</span><span id="cell-count"></span></div>
+          <ol id="outline"></ol>
+          <button id="add-cell" class="button add-button" type="button" disabled>
+            <span aria-hidden="true">＋</span> Add cell
+          </button>
+        </nav>
+        <div class="shortcut"><kbd>Esc</kbd><span>Return to outline from a cell</span></div>
+      </aside>
+      <main id="main" tabindex="-1">
+        <div class="document">
+          <div class="document-heading">
+            <h1><input id="title" maxlength="120" aria-label="Notebook title" disabled /></h1>
+            <p>Edit any cell and run through it to replay the cells above.</p>
+          </div>
+          <div class="runbar" id="runbar" hidden>
+            <p id="status" role="status">Loading notebook…</p>
+            <button id="status-action" class="button small" type="button" hidden></button>
+          </div>
+          <div id="cells" aria-label="Notebook editor"></div>
+          <button id="add-last" class="button add-last" type="button" hidden>
+            <span aria-hidden="true">＋</span> Add TypeScript cell
+          </button>
+        </div>
+      </main>
+    </div>
+    <dialog id="shortcuts" aria-labelledby="shortcuts-title">
+      <header class="shortcuts-header">
+        <h2 id="shortcuts-title">Keyboard shortcuts</h2>
+        <form method="dialog">
+          <button class="button small" type="submit" autofocus>Close</button>
+        </form>
+      </header>
+      <dl class="shortcut-list">
+        <div>
+          <dt>Run through the current cell</dt>
+          <dd><kbd>Shift</kbd> + <kbd>Enter</kbd></dd>
+        </div>
+        <div>
+          <dt>Run all cells</dt>
+          <dd><kbd>Ctrl</kbd> or <kbd>⌘</kbd> + <kbd>Shift</kbd> + <kbd>Enter</kbd></dd>
+        </div>
+        <div>
+          <dt>Return from a cell to the outline</dt>
+          <dd><kbd>Esc</kbd></dd>
+        </div>
+      </dl>
+      <h3>In the outline</h3>
+      <dl class="shortcut-list">
+        <div>
+          <dt>Select a cell</dt>
+          <dd><kbd>↑</kbd> <kbd>↓</kbd></dd>
+        </div>
+        <div>
+          <dt>Jump to the first or last cell</dt>
+          <dd><kbd>Home</kbd> <kbd>End</kbd></dd>
+        </div>
+        <div>
+          <dt>Go to the editor</dt>
+          <dd><kbd>Enter</kbd></dd>
+        </div>
+        <div>
+          <dt>Add a cell below the selection</dt>
+          <dd><kbd>A</kbd></dd>
+        </div>
+        <div>
+          <dt>Go to the cell’s output</dt>
+          <dd><kbd>O</kbd></dd>
+        </div>
+        <div>
+          <dt>Open this shortcut guide</dt>
+          <dd><kbd>?</kbd></dd>
+        </div>
+      </dl>
+    </dialog>
+  </body>
+</html>

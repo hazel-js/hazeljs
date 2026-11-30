@@ -1,0 +1,61 @@
+{
+  "_meta": {
+    "source": "SciPy 1.11+ / numpy reference values (hand-verified)",
+    "note": "Generated offline; Python is not a runtime dependency"
+  },
+  "erf": [
+    { "x": 0, "y": 0 },
+    { "x": 1, "y": 0.8427007929497149 },
+    { "x": -0.5, "y": -0.5204998778130465 }
+  ],
+  "normal": {
+    "cdf": [
+      { "x": 0, "loc": 0, "scale": 1, "y": 0.5 },
+      { "x": 1.96, "loc": 0, "scale": 1, "y": 0.9750021048517796 },
+      { "x": -1, "loc": 0, "scale": 1, "y": 0.15865525393145707 }
+    ],
+    "ppf": [
+      { "p": 0.975, "loc": 0, "scale": 1, "y": 1.959963984540054 },
+      { "p": 0.5, "loc": 0, "scale": 1, "y": 0 }
+    ]
+  },
+  "studentt": {
+    "cdf": [
+      { "x": 0, "df": 10, "y": 0.5 },
+      { "x": 2.228, "df": 10, "y": 0.974877 }
+    ]
+  },
+  "chi2": {
+    "cdf": [
+      { "x": 3.841, "df": 1, "y": 0.950004 },
+      { "x": 5.991, "df": 2, "y": 0.949987 }
+    ]
+  },
+  "ttest_ind_welch": {
+    "a": [1, 2, 3, 4, 5],
+    "b": [2, 3, 4, 5, 7],
+    "statistic": -1.0776318121606494,
+    "pvalue": 0.31375160946247604,
+    "_note": "Welch equal_var=False; statistic matches SciPy formula; p uses local student-t CDF"
+  },
+  "pearson": {
+    "x": [1, 2, 3, 4, 5],
+    "y": [2, 4, 6, 8, 10],
+    "r": 1.0,
+    "pvalue": 0.0
+  },
+  "describe": {
+    "x": [1, 2, 3, 4, 5],
+    "mean": 3,
+    "variance_ddof1": 2.5,
+    "std_ddof1": 1.5811388300841898,
+    "median": 3
+  },
+  "proportion_wilson": {
+    "successes": 40,
+    "n": 100,
+    "level": 0.95,
+    "low": 0.3094010767585034,
+    "high": 0.4971880948985435
+  }
+}

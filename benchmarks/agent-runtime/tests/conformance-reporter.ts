@@ -2,51 +2,32 @@
  * Jest reporter — merges scenario evidence into results/latest.{json,md}
  * and prints the markdown summary at the end of the run.
  */
-const fs = require('fs');
-const path = require('path');
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import type { Reporter } from '@jest/reporters';
+import { buildReport, type ConformanceReport, type ScenarioEvidence } from './report';
 
-const RESULTS_DIR = path.resolve(__dirname, '../results');
+const RESULTS_DIR = path.resolve(__dirname, '../../results');
 const EVIDENCE_PATH = path.join(RESULTS_DIR, '.evidence.json');
 
-function readEvidence() {
+function readEvidence(): ScenarioEvidence[] {
   try {
-    return JSON.parse(fs.readFileSync(EVIDENCE_PATH, 'utf8'));
+    return JSON.parse(fs.readFileSync(EVIDENCE_PATH, 'utf8')) as ScenarioEvidence[];
   } catch {
     return [];
   }
 }
 
-function readBenchmarks() {
+function readBenchmarks(): Record<string, unknown>[] {
   const p = path.join(RESULTS_DIR, '.benchmarks.json');
   try {
-    return JSON.parse(fs.readFileSync(p, 'utf8'));
+    return JSON.parse(fs.readFileSync(p, 'utf8')) as Record<string, unknown>[];
   } catch {
     return [];
   }
 }
 
-function buildReport(scenarios, benchmarks) {
-  const summary = { pass: 0, fail: 0, unsupported: 0, skipped: 0 };
-  for (const s of scenarios) {
-    if (s.status === 'pass') summary.pass += 1;
-    else if (s.status === 'fail') summary.fail += 1;
-    else if (s.status === 'unsupported') summary.unsupported += 1;
-    else summary.skipped += 1;
-  }
-  return {
-    generatedAt: new Date().toISOString(),
-    platform: process.platform,
-    node: process.version,
-    suite: '@hazeljs/agent-runtime-conformance',
-    summary,
-    claim:
-      'Under this fake order idempotency/reconciliation contract, crash-tested refund workflows completed without a second refund when crash scenarios pass. Not a universal exactly-once guarantee.',
-    scenarios,
-    benchmarks: benchmarks.length ? benchmarks : undefined,
-  };
-}
-
-function formatMarkdown(report) {
+function formatMarkdown(report: ConformanceReport): string {
   const lines = [
     '# Agent Runtime Conformance Report',
     '',
@@ -122,8 +103,8 @@ function formatMarkdown(report) {
   return lines.join('\n');
 }
 
-class ConformanceReporter {
-  onRunComplete(_contexts, results) {
+class ConformanceReporter implements Pick<Reporter, 'onRunComplete'> {
+  onRunComplete(...[, results]: Parameters<NonNullable<Reporter['onRunComplete']>>): void {
     const evidence = readEvidence();
     const byId = new Map(evidence.map((e) => [e.id, e]));
 
@@ -155,8 +136,10 @@ class ConformanceReporter {
     // eslint-disable-next-line no-console
     console.log('\n' + md);
     // eslint-disable-next-line no-console
-    console.log(`\nWrote ${path.relative(process.cwd(), jsonPath)} and ${path.relative(process.cwd(), mdPath)}\n`);
+    console.log(
+      `\nWrote ${path.relative(process.cwd(), jsonPath)} and ${path.relative(process.cwd(), mdPath)}\n`
+    );
   }
 }
 
-module.exports = ConformanceReporter;
+export = ConformanceReporter;

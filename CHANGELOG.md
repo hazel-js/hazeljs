@@ -12,6 +12,16 @@ All notable changes to HazelJS are documented here. The project follows [Semanti
 
 ---
 
+## [2.2.0]
+
+### Added
+
+- `@hazeljs/frame` provides typed DuckDB queries over records, CSV, and Parquet.
+- `@hazeljs/numeric` provides typed multidimensional arrays and portable linear algebra.
+- `@hazeljs/stats` provides inference, regression, bootstrapping, streaming statistics, and optional Frame adapters.
+
+---
+
 ## [2.1.3] - 2026-11-21
 
 ### Added
