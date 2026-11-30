@@ -365,4 +365,65 @@ describe('AOS-006 durable HITL restart', () => {
       AgentRunStatus.CANCELLED
     );
   });
+
+  it('throws when a suspended run has no matching human task', async () => {
+    const store = createDurableRunStore(path.join(tmp, 'no-task'));
+    const runtime = new AgentRuntime({
+      llmProvider: mockLlmForToolThenAnswer(),
+      enableRetry: false,
+      enableCircuitBreaker: false,
+      durableSuspend: true,
+      runRepository: store.runRepository,
+      checkpointService: store.checkpointService,
+      humanTaskService: store.humanTaskService,
+    });
+    runtime.registerAgent(OrderAlphaAgent);
+    runtime.registerAgentInstance('order-alpha', new OrderAlphaAgent());
+
+    const waiting = await runtime.execute('order-alpha', 'refund', { maxSteps: 5 });
+    const tasks = await store.humanTaskService.listByRun(waiting.executionId);
+    await store.humanTaskService.resolve(tasks[0].id, 'expired');
+
+    await expect(
+      runtime.approveAndResume(waiting.executionId, {
+        approved: true,
+        approvedBy: 'ops',
+      })
+    ).rejects.toMatchObject({ code: AgentErrorCode.APPROVAL_NOT_PENDING });
+    expect(refundCalls).toHaveLength(0);
+    expect((await store.runRepository.get(waiting.executionId))?.status).toBe(
+      AgentRunStatus.SUSPENDED
+    );
+  });
+
+  it('continues a suspended run whose approval was already claimed', async () => {
+    const store = createDurableRunStore(path.join(tmp, 'claimed'));
+    const runtime = new AgentRuntime({
+      llmProvider: mockLlmForToolThenAnswer(),
+      enableRetry: false,
+      enableCircuitBreaker: false,
+      durableSuspend: true,
+      runRepository: store.runRepository,
+      checkpointService: store.checkpointService,
+      humanTaskService: store.humanTaskService,
+    });
+    runtime.registerAgent(OrderAlphaAgent);
+    runtime.registerAgentInstance('order-alpha', new OrderAlphaAgent());
+
+    const waiting = await runtime.execute('order-alpha', 'Please refund order ord_1', {
+      maxSteps: 5,
+    });
+    const tasks = await store.humanTaskService.listByRun(waiting.executionId);
+    await store.humanTaskService.tryResolve(tasks[0].id, 'approved', 'founder');
+
+    const done = await runtime.approveAndResume(waiting.executionId, {
+      approved: true,
+      approvedBy: 'founder',
+    });
+    expect(done.state).toBe(AgentState.COMPLETED);
+    expect(refundCalls).toHaveLength(1);
+    expect((await store.runRepository.get(waiting.executionId))?.status).toBe(
+      AgentRunStatus.COMPLETED
+    );
+  });
 });

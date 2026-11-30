@@ -235,6 +235,14 @@ describe('SqlCheckpointService + SqlHumanTaskService', () => {
     expect((await hts.get(task.id))?.status).toBe('approved');
     expect(await hts.tryResolve('missing', 'rejected')).toBeUndefined();
   });
+
+  it('tryResolve requires updateMany', async () => {
+    const client = createMockPrisma();
+    delete (client.agentHumanTask as { updateMany?: unknown }).updateMany;
+    const hts = new SqlHumanTaskService(client);
+    const task = await hts.create({ runId: 'run_noum', type: 'tool_approval' });
+    await expect(hts.tryResolve(task.id, 'approved', 'ops')).rejects.toThrow(/updateMany/);
+  });
 });
 
 describe('createSqlDurableRunStore', () => {

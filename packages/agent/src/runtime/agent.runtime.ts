@@ -54,7 +54,11 @@ import { loadAndApplyAgentDna, type DnaAppliedListener } from '../dna/apply-agen
 import { CircuitBreakerError } from '@hazeljs/resilience';
 import { InMemoryAgentRunRepository, type AgentRunRepository } from '../run/agent-run.repository';
 import { AgentRunStatus } from '../run/agent-run.types';
-import { InMemoryHumanTaskService, type HumanTaskService } from '../run/human-task.service';
+import {
+  InMemoryHumanTaskService,
+  type HumanTask,
+  type HumanTaskService,
+} from '../run/human-task.service';
 import { isDurableHitlCheckpoint, type DurableHitlCheckpoint } from '../run/durable-hitl.types';
 import { startFlowHitlWait, resumeFlowHitlWait } from '../run/flow-hitl-bridge';
 import { identityFromAgentConfig, type AgentIdentity } from '../identity/agent-identity';
@@ -230,6 +234,7 @@ export class AgentRuntime {
   private workerId?: string;
   private runLeaseTtlMs: number;
   private activeLeases = new Map<string, AgentRunLease>();
+  private hitlClaimInFlight = new Set<string>();
   private stateHandlers: Map<
     (event: AgentEvent<StateChangedEvent>) => void,
     (event: AgentEvent) => void
@@ -1274,6 +1279,7 @@ export class AgentRuntime {
    * Approve or reject a durable HITL wait and continue the agent (AOS-006).
    * Survives process restart when using file-backed run/checkpoint/human-task stores.
    * A repeat or overlapping call throws `APPROVAL_NOT_PENDING` and does not run the tool.
+   * A suspended run whose approval was already claimed is continued so a restart can finish the tool.
    */
   async approveAndResume(
     runIdOrRequestId: string,
@@ -1321,33 +1327,51 @@ export class AgentRuntime {
     }
 
     const tasks = await this.humanTaskService.listByRun(runId);
-    const pending = tasks.find(
-      (t) =>
-        t.status === 'pending' &&
-        (t.metadata?.requestId === requestId ||
-          (t.payload as { requestId?: string } | undefined)?.requestId === requestId)
-    );
+    const matchesRequest = (task: HumanTask): boolean =>
+      task.metadata?.requestId === requestId ||
+      (task.payload as { requestId?: string } | undefined)?.requestId === requestId;
+    const pending = tasks.find((task) => task.status === 'pending' && matchesRequest(task));
     if (!pending) {
-      throw AgentError.approvalNotPending(
-        runId,
-        run.status,
-        'No pending human task matches this approval.'
+      const alreadyApproved = tasks.some(
+        (task) => task.status === 'approved' && matchesRequest(task)
       );
-    }
-
-    const claimed = await this.humanTaskService.tryResolve(
-      pending.id,
-      opts.approved ? 'approved' : 'rejected',
-      opts.approvedBy
-    );
-    if (!claimed) {
-      throw AgentError.approvalNotPending(
-        runId,
-        run.status,
-        'Another caller already resolved this approval.'
+      if (!opts.approved || !alreadyApproved || this.hitlClaimInFlight.has(runId)) {
+        throw AgentError.approvalNotPending(
+          runId,
+          run.status,
+          'No pending human task matches this approval.'
+        );
+      }
+    } else {
+      const claimed = await this.humanTaskService.tryResolve(
+        pending.id,
+        opts.approved ? 'approved' : 'rejected',
+        opts.approvedBy
       );
+      if (!claimed || this.hitlClaimInFlight.has(runId)) {
+        throw AgentError.approvalNotPending(
+          runId,
+          run.status,
+          'Another caller already resolved this approval.'
+        );
+      }
     }
+    this.hitlClaimInFlight.add(runId);
 
+    try {
+      return await this.continueApprovedRun(runId, requestId, payload, opts, startTime);
+    } finally {
+      this.hitlClaimInFlight.delete(runId);
+    }
+  }
+
+  private async continueApprovedRun(
+    runId: string,
+    requestId: string,
+    payload: DurableHitlCheckpoint,
+    opts: { approved: boolean; approvedBy: string },
+    startTime: number
+  ): Promise<AgentExecutionResult> {
     if (payload.flowRunId && this.flowEngine) {
       await resumeFlowHitlWait(this.flowEngine, payload.flowRunId, {
         approved: opts.approved,

@@ -8,7 +8,7 @@ All notable changes to HazelJS are documented here. The project follows [Semanti
 
 ### Fixed
 
-- **`@hazeljs/agent` — `approveAndResume`**: a repeated or overlapping approval no longer runs the checkpointed tool again. The call continues only while the run is `suspended` and this caller wins a conditional `pending` update (`tryResolve`). A duplicate throws `APPROVAL_NOT_PENDING`.
+- **`@hazeljs/agent` — `approveAndResume`**: a repeated or overlapping approval no longer runs the checkpointed tool again. The call continues only while the run is `suspended` and this caller wins a conditional `pending` update (`tryResolve`). A duplicate throws `APPROVAL_NOT_PENDING`. A run that is still `suspended` after a claimed approval (the process died before the tool finished) can be approved again so the tool runs once more.
 
 ---
 
