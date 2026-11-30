@@ -75,6 +75,65 @@ describe('AgentRuntime', () => {
     });
   });
 
+  describe.each(['execute', 'executeStream'] as const)('%s agent defaults', (method) => {
+    it.each([false, true])(
+      'honors decorator settings and per-call overrides (%s)',
+      async (override) => {
+        @Agent({ name: 'capped', description: 'Capped agent', maxSteps: 2, enableMemory: false })
+        class CappedAgent {
+          @Tool({ description: 'Returns pong', parameters: [] })
+          ping() {
+            return 'pong';
+          }
+        }
+
+        const chat = jest.fn().mockResolvedValue({
+          content: '',
+          tool_calls: [
+            { id: 'ping-call', type: 'function', function: { name: 'ping', arguments: '{}' } },
+          ],
+        });
+        const memoryManager = {
+          getConversationHistory: jest.fn().mockResolvedValue([]),
+          getAllEntities: jest.fn().mockResolvedValue([]),
+          getContext: jest.fn().mockResolvedValue(null),
+          addMessage: jest.fn().mockResolvedValue(undefined),
+        };
+        const runtime = new AgentRuntime({
+          defaultMaxSteps: 5,
+          enableRetry: false,
+          llmProvider: { chat },
+          memoryManager: memoryManager as AgentRuntimeConfig['memoryManager'],
+        });
+        runtime.registerAgent(CappedAgent);
+        runtime.registerAgentInstance('capped', new CappedAgent());
+
+        const options = override ? { maxSteps: 3, enableMemory: true } : undefined;
+        const maxSteps = override ? 3 : 2;
+        const message = `Maximum steps (${maxSteps}) exceeded`;
+        if (method === 'execute') {
+          await expect(runtime.execute('capped', 'go', options)).rejects.toThrow(message);
+        } else {
+          const chunks = [];
+          for await (const chunk of runtime.executeStream('capped', 'go', options)) {
+            chunks.push(chunk);
+          }
+          expect(chunks[chunks.length - 1]).toMatchObject({
+            type: 'done',
+            result: { state: AgentState.FAILED, error: { message } },
+          });
+        }
+        expect(chat).toHaveBeenCalledTimes(maxSteps);
+        expect(memoryManager.getConversationHistory).toHaveBeenCalledTimes(override ? 1 : 0);
+        if (!override) {
+          for (const memoryMethod of Object.values(memoryManager)) {
+            expect(memoryMethod).not.toHaveBeenCalled();
+          }
+        }
+      }
+    );
+  });
+
   describe('getContext', () => {
     it('should return undefined for non-existent context', async () => {
       const runtime = new AgentRuntime();

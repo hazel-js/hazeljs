@@ -724,7 +724,9 @@ export class AgentRuntime {
       this.toolExecutor.setAgentIdentity(identity);
 
       const sessionId = options.sessionId || this.generateSessionId();
-      const maxSteps = options.maxSteps || this.config.defaultMaxSteps || 10;
+      const maxSteps = options.maxSteps ?? agent.maxSteps ?? this.config.defaultMaxSteps ?? 10;
+      const enableMemory =
+        (options.enableMemory ?? agent.enableMemory) !== false && !!this.config.memoryManager;
 
       const contextResult = this.stateManager.createContext(
         agentName,
@@ -739,7 +741,7 @@ export class AgentRuntime {
       );
       const context = contextResult instanceof Promise ? await contextResult : contextResult;
 
-      if (options.enableMemory !== false && this.config.memoryManager) {
+      if (enableMemory) {
         await this.stateManager.updateState(context.executionId, AgentState.SEARCHING_MEMORY);
         await this.contextBuilder.buildWithMemory(context);
       }
@@ -879,7 +881,7 @@ export class AgentRuntime {
           await this.releaseRunLease(context.executionId);
           throw result.error ?? new Error('Agent execution failed');
         }
-        if (this.config.memoryManager) {
+        if (enableMemory) {
           await this.contextBuilder.persistToMemory(context);
         }
         await this.trackRunStatus(context.executionId, AgentRunStatus.COMPLETED, {
@@ -1003,7 +1005,9 @@ export class AgentRuntime {
     }
 
     const sessionId = options.sessionId || this.generateSessionId();
-    const maxSteps = options.maxSteps || this.config.defaultMaxSteps || 10;
+    const maxSteps = options.maxSteps ?? agent.maxSteps ?? this.config.defaultMaxSteps ?? 10;
+    const enableMemory =
+      (options.enableMemory ?? agent.enableMemory) !== false && !!this.config.memoryManager;
 
     const contextResult = this.stateManager.createContext(
       agentName,
@@ -1018,7 +1022,7 @@ export class AgentRuntime {
     );
     const context = contextResult instanceof Promise ? await contextResult : contextResult;
 
-    if (options.enableMemory !== false && this.config.memoryManager) {
+    if (enableMemory) {
       await this.stateManager.updateState(context.executionId, AgentState.SEARCHING_MEMORY);
       await this.contextBuilder.buildWithMemory(context);
     }
@@ -1074,7 +1078,7 @@ export class AgentRuntime {
       if (controller) {
         this.executionAbortControllers.delete(context.executionId);
       }
-      if (this.config.memoryManager) {
+      if (enableMemory) {
         await this.contextBuilder.persistToMemory(context);
       }
     }
