@@ -93,6 +93,7 @@ describe('McpClient', () => {
           }),
         },
         stdout: { on: jest.fn() },
+        on: jest.fn(),
         kill: jest.fn(),
       };
       (spawn as unknown as jest.Mock).mockReturnValue(mockChild);
@@ -114,6 +115,31 @@ describe('McpClient', () => {
       const tools = client.listTools();
       expect(tools).toHaveLength(1);
       expect(tools[0].qualifiedName).toBe('stdio-srv.test_tool');
+    });
+
+    it('rejects connect() when the spawned process emits an error (e.g. ENOENT)', async () => {
+      let errorCallback: ((err: Error) => void) | undefined;
+      const mockChild = {
+        stdin: { write: jest.fn() },
+        stdout: { on: jest.fn() },
+        on: jest.fn((event: string, cb: (err: Error) => void) => {
+          if (event === 'error') errorCallback = cb;
+        }),
+        kill: jest.fn(),
+      };
+      (spawn as unknown as jest.Mock).mockReturnValue(mockChild);
+      (createInterface as jest.Mock).mockReturnValue({ on: jest.fn(), close: jest.fn() });
+
+      const pending = client.connect({
+        id: 'missing-bin',
+        name: 'Missing binary',
+        transport: { type: 'stdio', command: 'no-such-binary' },
+      });
+      // spawn() reports a missing executable asynchronously via the 'error' event
+      setTimeout(() => errorCallback && errorCallback(new Error('spawn no-such-binary ENOENT')), 0);
+
+      await expect(pending).rejects.toThrow('spawn no-such-binary ENOENT');
+      expect(client.getConnectedServers()).not.toContain('missing-bin');
     });
 
     it('throws if spawn fails to create stdin/stdout', async () => {
@@ -155,6 +181,7 @@ describe('McpClient', () => {
           }),
         },
         stdout: { on: jest.fn() },
+        on: jest.fn(),
         kill: jest.fn(),
       };
       (spawn as unknown as jest.Mock).mockReturnValue(mockChild);
@@ -198,6 +225,7 @@ describe('McpClient', () => {
           }),
         },
         stdout: { on: jest.fn() },
+        on: jest.fn(),
         kill: jest.fn(),
       };
       (spawn as unknown as jest.Mock).mockReturnValue(mockChild);
@@ -224,6 +252,7 @@ describe('McpClient', () => {
       const mockChild = {
         stdin: { write: jest.fn() },
         stdout: { on: jest.fn() },
+        on: jest.fn(),
         kill: jest.fn(),
       };
       (spawn as unknown as jest.Mock).mockReturnValue(mockChild);
