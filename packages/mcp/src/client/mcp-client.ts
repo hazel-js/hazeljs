@@ -124,6 +124,17 @@ export class McpClient {
       }
     >();
 
+    // spawn() reports failures (e.g. ENOENT) via an 'error' event; without a
+    // listener it is thrown as an uncaught exception and the pending
+    // request would otherwise hang until its timeout.
+    child.on('error', (err: Error) => {
+      for (const pending of pendingRequests.values()) {
+        clearTimeout(pending.timer);
+        pending.reject(err);
+      }
+      pendingRequests.clear();
+    });
+
     // Read line-delimited JSON responses
     const rl: ReadlineInterface = createInterface({ input: child.stdout });
     rl.on('line', (line: string) => {
