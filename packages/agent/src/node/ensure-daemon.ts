@@ -49,11 +49,18 @@ export async function ensureDaemon(options: EnsureDaemonOptions = {}): Promise<{
     },
     cwd: projectRoot,
   });
+  let spawnError: Error | undefined;
+  child.once('error', (err) => {
+    spawnError = err;
+  });
   child.unref();
 
   const timeoutMs = options.timeoutMs ?? 10_000;
   const start = Date.now();
   while (Date.now() - start < timeoutMs) {
+    if (spawnError) {
+      throw new Error(`Failed to start hazeld (${script}): ${spawnError.message}`);
+    }
     if (await isDaemonReachable(home.socketPath)) {
       return { started: true, pid: child.pid, socketPath: home.socketPath };
     }
