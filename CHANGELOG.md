@@ -4,21 +4,34 @@ All notable changes to HazelJS are documented here. The project follows [Semanti
 
 ---
 
-## [Unreleased]
+## [2.2.1] - 2026-12-12
 
 ### Fixed
 
-- **`@hazeljs/agent` — `approveAndResume`**: a repeated or overlapping approval no longer runs the checkpointed tool again. The call continues only while the run is `suspended` and this caller wins a conditional `pending` update (`tryResolve`). A duplicate throws `APPROVAL_NOT_PENDING`. A run that is still `suspended` after a claimed approval (the process died before the tool finished) can be approved again so the tool runs once more.
+- **`@hazeljs/agent` — `ensureDaemon`**: failed `hazeld` spawns are thrown from the readiness loop instead of timing out or crashing the host on an unhandled `error` event.
+- **`@hazeljs/mcp` — `McpClient.connectStdio`**: spawn failures reject pending initialize/requests instead of an uncaught exception and a long timeout.
+
+### Docs
+
+- README updates for `@hazeljs/frame`, `@hazeljs/numeric`, `@hazeljs/stats`, and `@hazeljs/notebook` after the 2.2.0 package release.
+
+### Notes
+
+- Draft GitHub release notes: [`RELEASE_NOTES_v2.2.1.md`](./RELEASE_NOTES_v2.2.1.md) (pending version bump / tag)
 
 ---
 
-## [2.2.0]
+## [2.2.0] - 2026-11-30
 
 ### Added
 
 - `@hazeljs/frame` provides typed DuckDB queries over records, CSV, and Parquet.
 - `@hazeljs/numeric` provides typed multidimensional arrays and portable linear algebra.
 - `@hazeljs/stats` provides inference, regression, bootstrapping, streaming statistics, and optional Frame adapters.
+
+### Fixed
+
+- **`@hazeljs/agent` — `approveAndResume`**: a repeated or overlapping approval no longer runs the checkpointed tool again. The call continues only while the run is `suspended` and this caller wins a conditional `pending` update (`tryResolve`). A duplicate throws `APPROVAL_NOT_PENDING`. A run that is still `suspended` after a claimed approval (the process died before the tool finished) can be approved again so the tool runs once more.
 
 ---
 
