@@ -11,14 +11,6 @@ All notable changes to HazelJS are documented here. The project follows [Semanti
 - **`@hazeljs/agent` — `ensureDaemon`**: failed `hazeld` spawns are thrown from the readiness loop instead of timing out or crashing the host on an unhandled `error` event.
 - **`@hazeljs/mcp` — `McpClient.connectStdio`**: spawn failures reject pending initialize/requests instead of an uncaught exception and a long timeout.
 
-### Docs
-
-- README updates for `@hazeljs/frame`, `@hazeljs/numeric`, `@hazeljs/stats`, and `@hazeljs/notebook` after the 2.2.0 package release.
-
-### Notes
-
-- Draft GitHub release notes: [`RELEASE_NOTES_v2.2.1.md`](./RELEASE_NOTES_v2.2.1.md) (pending version bump / tag)
-
 ---
 
 ## [2.2.0] - 2026-11-30
