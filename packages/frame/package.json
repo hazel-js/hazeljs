@@ -1,6 +1,6 @@
 {
   "name": "@hazeljs/frame",
-  "version": "2.2.0",
+  "version": "2.2.1",
   "description": "Typed DataFrame library for HazelJS and Node.js (DuckDB engine)",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
@@ -29,7 +29,7 @@
     "typescript": "^6.0.3"
   },
   "peerDependencies": {
-    "@hazeljs/agent": "^2.2.0"
+    "@hazeljs/agent": "^2.2.1"
   },
   "peerDependenciesMeta": {
     "@hazeljs/agent": {

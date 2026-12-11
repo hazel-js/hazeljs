@@ -1,6 +1,6 @@
 {
   "name": "@hazeljs/stats",
-  "version": "2.2.0",
+  "version": "2.2.1",
   "description": "High-performance statistical computing for TypeScript",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
@@ -35,10 +35,10 @@
     "clean": "rm -rf dist"
   },
   "dependencies": {
-    "@hazeljs/numeric": "^2.2.0"
+    "@hazeljs/numeric": "^2.2.1"
   },
   "peerDependencies": {
-    "@hazeljs/frame": "^2.2.0"
+    "@hazeljs/frame": "^2.2.1"
   },
   "peerDependenciesMeta": {
     "@hazeljs/frame": {
