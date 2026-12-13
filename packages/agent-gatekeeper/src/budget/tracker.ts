@@ -30,16 +30,14 @@ export class BudgetTracker {
     const next = new Promise<void>((resolve) => {
       release = resolve;
     });
-    this.locks.set(
-      lockKey,
-      prev.then(() => next)
-    );
+    const tail = prev.then(() => next);
+    this.locks.set(lockKey, tail);
     await prev;
     try {
       return await fn();
     } finally {
       release();
-      if (this.locks.get(lockKey) === next) {
+      if (this.locks.get(lockKey) === tail) {
         this.locks.delete(lockKey);
       }
     }
