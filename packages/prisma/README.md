@@ -29,9 +29,11 @@ Repository pattern, `@Repository` decorator, DI integration. Full CRUD from your
 
 ## Installation
 
+`@hazeljs/prisma` is built on Prisma ORM 6, so install the matching major of the Prisma CLI and client. Without a version, npm installs a newer Prisma major that does not accept the schema and commands shown below.
+
 ```bash
-npm install @hazeljs/prisma @prisma/client
-npm install -D prisma
+npm install @hazeljs/prisma @prisma/client@6
+npm install -D prisma@6
 ```
 
 ## Quick Start
@@ -90,14 +92,12 @@ import { HazelModule } from '@hazeljs/core';
 import { PrismaModule } from '@hazeljs/prisma';
 
 @HazelModule({
-  imports: [
-    PrismaModule.forRoot({
-      connectionString: process.env.DATABASE_URL,
-    }),
-  ],
+  imports: [PrismaModule],
 })
 export class AppModule {}
 ```
+
+`PrismaService` connects with the `DATABASE_URL` from your `.env` file, as set in the `datasource` block of the schema.
 
 ### 5. Create Repository
 
@@ -132,11 +132,10 @@ Use `@Service` for service classes — not `@Injectable`.
 
 ```typescript
 import { Service } from '@hazeljs/core';
-import { InjectRepository } from '@hazeljs/prisma';
 
 @Service()
 export class UserService {
-  constructor(@InjectRepository() private readonly userRepository: UserRepository) {}
+  constructor(private readonly userRepository: UserRepository) {}
 
   async create(data: { email: string; name: string }) {
     return this.userRepository.create(data);
@@ -369,34 +368,49 @@ export class AnalyticsService {
 }
 ```
 
-## Middleware
+## Query Extensions
 
-Add Prisma middleware for logging, soft deletes, etc:
+Prisma ORM 6.14 removed the `$use` middleware API. Logging, soft deletes and similar hooks are written as [query extensions](https://www.prisma.io/docs/orm/v6/prisma-client/client-extensions/query) instead. `$extends` returns a new client that shares the connection of the injected `PrismaService`, so you can create it in a service constructor:
 
 ```typescript
-import { Injectable } from '@hazeljs/core';
-import { PrismaClient } from '@prisma/client';
+import { Service } from '@hazeljs/core';
+import { PrismaService } from '@hazeljs/prisma';
 
-@Injectable()
-export class PrismaService extends PrismaClient {
-  constructor() {
-    super();
+@Service()
+export class AuditedUserService {
+  private readonly db;
 
-    this.$use(async (params, next) => {
-      const before = Date.now();
-      const result = await next(params);
-      console.log(`Query ${params.model}.${params.action} took ${Date.now() - before}ms`);
-      return result;
-    });
+  constructor(prisma: PrismaService) {
+    this.db = prisma
+      .$extends({
+        query: {
+          $allModels: {
+            async $allOperations({ model, operation, args, query }) {
+              const before = Date.now();
+              const result = await query(args);
+              console.log(`Query ${model}.${operation} took ${Date.now() - before}ms`);
+              return result;
+            },
+          },
+        },
+      })
+      // Soft delete: assumes the User model has a `deletedAt DateTime?` field
+      .$extends({
+        query: {
+          user: {
+            async delete({ args }) {
+              return prisma.user.update({
+                where: args.where,
+                data: { deletedAt: new Date() },
+              });
+            },
+          },
+        },
+      });
+  }
 
-    // Soft delete middleware
-    this.$use(async (params, next) => {
-      if (params.action === 'delete') {
-        params.action = 'update';
-        params.args['data'] = { deletedAt: new Date() };
-      }
-      return next(params);
-    });
+  async remove(id: string) {
+    return this.db.user.delete({ where: { id } });
   }
 }
 ```
@@ -455,7 +469,7 @@ npx prisma studio
 
 ## Links
 
-- [TypeORM docs](https://www.prisma.io/docs)
+- [Prisma docs](https://www.prisma.io/docs)
 - [HazelJS](https://hazeljs.ai)
 - [GitHub](https://github.com/hazel-js/hazeljs)
 
