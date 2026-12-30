@@ -75,6 +75,25 @@ describe('MemoryCacheStore', () => {
       expect(await store.get('user2')).toBeNull();
       expect(await store.get('post1')).toEqual({ title: 'Post' });
     });
+
+    it('should drop old tags when a key is set again', async () => {
+      await store.setWithTags('user1', 'old', 60, ['a']);
+      await store.setWithTags('user1', 'new', 60, ['b']);
+
+      await store.deleteByTag('a');
+      expect(await store.get('user1')).toBe('new');
+
+      await store.deleteByTag('b');
+      expect(await store.get('user1')).toBeNull();
+    });
+
+    it('should drop old tags when a key is set again without tags', async () => {
+      await store.setWithTags('user1', 'old', 60, ['a']);
+      await store.set('user1', 'new', 60);
+
+      await store.deleteByTag('a');
+      expect(await store.get('user1')).toBe('new');
+    });
   });
 
   describe('operations', () => {
@@ -178,6 +197,25 @@ describe('RedisCacheStore', () => {
 
     expect(await store.get('key1')).toBeNull();
     expect(await store.get('key2')).toBeNull();
+  });
+
+  it('should drop old tags when a key is set again', async () => {
+    await store.setWithTags('user1', 'old', 60, ['a']);
+    await store.setWithTags('user1', 'new', 60, ['b']);
+
+    await store.deleteByTag('a');
+    expect(await store.get('user1')).toBe('new');
+
+    await store.deleteByTag('b');
+    expect(await store.get('user1')).toBeNull();
+  });
+
+  it('should drop old tags when a key is set again without tags', async () => {
+    await store.setWithTags('user1', 'old', 60, ['a']);
+    await store.set('user1', 'new', 60);
+
+    await store.deleteByTag('a');
+    expect(await store.get('user1')).toBe('new');
   });
 
   it('should return null for expired key', async () => {

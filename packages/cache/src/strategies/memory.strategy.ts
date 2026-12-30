@@ -61,6 +61,7 @@ export class MemoryCacheStore implements ICacheStore {
       lastAccessedAt: now,
     };
 
+    this.removeFromTagIndex(key, this.cache.get(key)?.tags);
     this.cache.set(key, entry);
     logger.debug(`Cache set: ${key} (TTL: ${ttl}s)`);
   }
@@ -79,6 +80,7 @@ export class MemoryCacheStore implements ICacheStore {
       tags,
     };
 
+    this.removeFromTagIndex(key, this.cache.get(key)?.tags);
     this.cache.set(key, entry);
 
     // Update tag index
