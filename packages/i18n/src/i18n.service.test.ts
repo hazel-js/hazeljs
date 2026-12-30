@@ -204,6 +204,31 @@ describe('I18nService', () => {
         service.initialize(store, DEFAULT_OPTIONS);
         expect(service.t('only_one')).toBe('just one');
       });
+
+      it('uses the plural rules of the requested locale, not the default one', () => {
+        const store = makeStore({
+          en: { files: { one: '{count} file', other: '{count} files' } },
+          pl: { files: { one: '{count} plik', few: '{count} pliki', other: '{count} pliku' } },
+        });
+        service.initialize(store, DEFAULT_OPTIONS);
+        expect(service.t('files', { locale: 'pl', count: 3, vars: { count: 3 } })).toBe('3 pliki');
+      });
+
+      it('uses the plural rules of the fallback locale when its text is used', () => {
+        const store = makeStore({
+          en: { items: { one: '{count} item', other: '{count} items' } },
+          fr: {},
+        });
+        service.initialize(store, DEFAULT_OPTIONS);
+        // French treats 0 as "one", but the text that is returned is English
+        expect(service.t('items', { locale: 'fr', count: 0, vars: { count: 0 } })).toBe('0 items');
+      });
+
+      it('accepts locale codes written with an underscore', () => {
+        const store = makeStore({ pt_BR: { items: { one: '1 item', other: 'itens' } } });
+        service.initialize(store, DEFAULT_OPTIONS);
+        expect(service.t('items', { locale: 'pt_BR', count: 1 })).toBe('1 item');
+      });
     });
 
     describe('fallback locale', () => {

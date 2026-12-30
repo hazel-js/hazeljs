@@ -53,7 +53,12 @@ export class I18nService {
     const raw = this.resolve(key, locale);
     if (raw === null) return key;
 
-    const selected = this.selectPluralForm(raw, opts.count);
+    // Plural rules must match the language of the text, which may be the fallback
+    const textLocale =
+      this.resolveInMap(key, this.store.get(locale)) !== null
+        ? locale
+        : (this.options?.fallbackLocale ?? locale);
+    const selected = this.selectPluralForm(raw, textLocale, opts.count);
     return this.interpolate(selected, opts.vars);
   }
 
@@ -136,7 +141,7 @@ export class I18nService {
    * Uses the native Intl.PluralRules API, defaulting to "other" when
    * the value is not a plural object.
    */
-  private selectPluralForm(value: TranslationValue, count?: number): string {
+  private selectPluralForm(value: TranslationValue, locale: string, count?: number): string {
     if (typeof value === 'string') return value;
 
     if (typeof value === 'object' && ('one' in value || 'other' in value)) {
@@ -146,10 +151,9 @@ export class I18nService {
         return pluralObj['other'] ?? pluralObj['one'] ?? String(value);
       }
 
-      const locale = this.getCurrentLocale();
       let rule: string;
       try {
-        rule = new Intl.PluralRules(locale).select(count);
+        rule = new Intl.PluralRules(locale.replace(/_/g, '-')).select(count);
       } catch {
         rule = 'other';
       }
