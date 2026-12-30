@@ -57,6 +57,11 @@ export class RedisCacheStore implements ICacheStore {
     const serialized = JSON.stringify(value);
     const expiresAt = Date.now() + ttl * 1000;
 
+    // The new value replaces the old one, so its old tags no longer apply
+    for (const keys of this.tagIndex.values()) {
+      keys.delete(key);
+    }
+
     this.mockStore.set(key, { value: serialized, expiresAt });
     logger.debug(`Redis cache set: ${key} (TTL: ${ttl}s)`);
 
