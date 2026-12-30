@@ -9,7 +9,7 @@ jest.mock('@hazeljs/core', () => ({
   default: { info: jest.fn(), debug: jest.fn(), warn: jest.fn(), error: jest.fn() },
 }));
 
-import { Container } from '@hazeljs/core';
+import logger, { Container } from '@hazeljs/core';
 import { CronService } from './cron.service';
 import { CronModule } from './cron.module';
 import { Cron, getCronMetadata, CRON_METADATA_KEY } from './cron.decorator';
@@ -231,6 +231,37 @@ describe('CronService', () => {
       });
       await service.onApplicationBootstrap({} as never);
       expect(service.getJobCount()).toBe(0);
+    });
+  });
+
+  describe('onApplicationBootstrap() with an invalid cron expression', () => {
+    it('logs an error and still registers the other jobs', async () => {
+      class MixedService {
+        @Cron({ cronTime: 'not-a-cron', name: 'bad-job' })
+        bad(): void {
+          // noop
+        }
+
+        @Cron({ cronTime: EVERY_MINUTE, name: 'good-job' })
+        good(): void {
+          // noop
+        }
+      }
+      const instance = new MixedService();
+      (Container.getInstance as jest.Mock).mockReturnValue({
+        getTokens: () => [MixedService],
+        resolve: () => instance,
+      });
+      (logger.error as jest.Mock).mockClear();
+
+      await service.onApplicationBootstrap({} as never);
+
+      expect(service.getJobStatus('bad-job')).toBeUndefined();
+      expect(service.getJobStatus('good-job')).toBeDefined();
+      expect(logger.error).toHaveBeenCalledWith(
+        expect.stringContaining('bad-job'),
+        expect.objectContaining({ message: expect.stringContaining('Invalid cron expression') })
+      );
     });
   });
 
