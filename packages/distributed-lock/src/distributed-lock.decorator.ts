@@ -26,7 +26,7 @@ export function DistributedLock(options: DistributedLockOptions) {
         const value = args[index];
         const placeholder = `{${name}}`;
         if (resolvedKey.includes(placeholder)) {
-          resolvedKey = resolvedKey.replace(placeholder, String(value));
+          resolvedKey = resolvedKey.split(placeholder).join(String(value));
         }
       });
 
@@ -37,7 +37,7 @@ export function DistributedLock(options: DistributedLockOptions) {
           for (const [prop, val] of Object.entries(obj)) {
             const placeholder = `{${name}.${prop}}`;
             if (resolvedKey.includes(placeholder)) {
-              resolvedKey = resolvedKey.replace(placeholder, String(val));
+              resolvedKey = resolvedKey.split(placeholder).join(String(val));
             }
           }
         }

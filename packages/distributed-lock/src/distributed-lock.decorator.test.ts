@@ -88,6 +88,29 @@ describe('DistributedLock Decorator', () => {
     );
   });
 
+  it('should replace every occurrence of a placeholder', async () => {
+    const acquireSpy = jest.spyOn(lockManager, 'acquire');
+
+    class TestClass {
+      @DistributedLock({ key: 'user:{id}:cart:{id}' })
+      async simple(id: string) {
+        return id;
+      }
+
+      @DistributedLock({ key: 'user:{user.id}:cart:{user.id}' })
+      async nested(user: { id: string }) {
+        return user.id;
+      }
+    }
+
+    const instance = new TestClass();
+    await instance.simple('7');
+    await instance.nested({ id: '8' });
+
+    expect(acquireSpy).toHaveBeenCalledWith(expect.objectContaining({ key: 'user:7:cart:7' }));
+    expect(acquireSpy).toHaveBeenCalledWith(expect.objectContaining({ key: 'user:8:cart:8' }));
+  });
+
   it('should handle missing keys gracefully', async () => {
     const acquireSpy = jest.spyOn(lockManager, 'acquire');
 
