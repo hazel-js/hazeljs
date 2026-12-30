@@ -1,4 +1,5 @@
 import { ICacheStore, CacheEntry, CacheStats } from '../cache.types';
+import { keyPatternToRegExp } from './key-pattern';
 import logger from '@hazeljs/core';
 
 /**
@@ -162,7 +163,7 @@ export class MemoryCacheStore implements ICacheStore {
     }
 
     // Simple pattern matching (supports * wildcard)
-    const regex = new RegExp('^' + pattern.replace(/\*/g, '.*') + '$');
+    const regex = keyPatternToRegExp(pattern);
     return allKeys.filter((key) => regex.test(key));
   }
 

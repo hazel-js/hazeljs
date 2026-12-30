@@ -109,6 +109,15 @@ describe('MemoryCacheStore', () => {
       expect(userKeys).toContain('user:1');
       expect(userKeys).toContain('user:2');
     });
+
+    it('should treat only * as special in key patterns', async () => {
+      await store.set('user.1', 'a', 60);
+      await store.set('userX1', 'b', 60);
+      await store.set('f(1)', 'c', 60);
+
+      expect(await store.keys('user.*')).toEqual(['user.1']);
+      expect(await store.keys('f(*')).toEqual(['f(1)']);
+    });
   });
 
   describe('statistics', () => {
@@ -192,6 +201,15 @@ describe('RedisCacheStore', () => {
     expect(await store.has('nope')).toBe(false);
     const keys = await store.keys();
     expect(keys).toContain('k1');
+  });
+
+  it('should treat only * as special in key patterns', async () => {
+    await store.set('user.1', 'a', 60);
+    await store.set('userX1', 'b', 60);
+    await store.set('f(1)', 'c', 60);
+
+    expect(await store.keys('user.*')).toEqual(['user.1']);
+    expect(await store.keys('f(*')).toEqual(['f(1)']);
   });
 
   it('should clear and getStats', async () => {
