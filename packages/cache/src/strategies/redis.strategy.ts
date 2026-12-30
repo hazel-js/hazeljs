@@ -1,4 +1,5 @@
 import { ICacheStore, CacheStats } from '../cache.types';
+import { keyPatternToRegExp } from './key-pattern';
 import logger from '@hazeljs/core';
 
 /**
@@ -165,7 +166,7 @@ export class RedisCacheStore implements ICacheStore {
     }
 
     // Simple pattern matching
-    const regex = new RegExp('^' + pattern.replace(/\*/g, '.*') + '$');
+    const regex = keyPatternToRegExp(pattern);
     return allKeys.filter((key) => regex.test(key));
 
     // In production:
