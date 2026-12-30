@@ -133,6 +133,27 @@ describe('CronService', () => {
       expect(status?.enabled).toBe(true);
     });
 
+    it('reports the next execution while the job is scheduled', () => {
+      service.registerJob('job1', EVERY_MINUTE, jest.fn());
+      const next = service.getJobStatus('job1')?.nextExecution;
+      expect(next).toBeInstanceOf(Date);
+      expect(next!.getTime()).toBeGreaterThan(Date.now() - 1000);
+      expect(next!.getTime()).toBeLessThanOrEqual(Date.now() + 60_000);
+
+      service.stopJob('job1');
+      expect(service.getJobStatus('job1')?.nextExecution).toBeUndefined();
+    });
+
+    it('reports no next execution once maxRuns is reached', async () => {
+      service.registerJob('job1', EVERY_MINUTE, jest.fn(), {
+        cronTime: EVERY_MINUTE,
+        runOnInit: true,
+        maxRuns: 1,
+      });
+      await new Promise((r) => setTimeout(r, 20));
+      expect(service.getJobStatus('job1')?.nextExecution).toBeUndefined();
+    });
+
     it('returns undefined for unknown job', () => {
       expect(service.getJobStatus('unknown')).toBeUndefined();
     });

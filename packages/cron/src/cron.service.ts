@@ -2,6 +2,7 @@ import { Service, Container } from '@hazeljs/core';
 import type { HazelApp } from '@hazeljs/core';
 import { CronOptions, CronJobStatus } from './cron.types';
 import { getCronMetadata } from './cron.decorator';
+import { getNextExecution } from './next-execution';
 import logger from '@hazeljs/core';
 
 /** Lazy-load node-cron to avoid blocking startup (require can hang in some environments) */
@@ -18,7 +19,6 @@ class CronJob {
   private task: import('node-cron').ScheduledTask | null = null;
   private _isRunning = false;
   private _lastExecution?: Date;
-  private _nextExecution?: Date;
   private _runCount = 0;
   private _enabled = true;
 
@@ -91,7 +91,6 @@ class CronJob {
     if (this.task) {
       this.task.stop();
       this.task = null;
-      this._nextExecution = undefined;
       logger.info(`Cron job "${this.name}" stopped`);
     }
   }
@@ -152,6 +151,15 @@ class CronJob {
   }
 
   /**
+   * Get the next scheduled run, if the job is started and has runs left
+   */
+  private getNextExecution(): Date | undefined {
+    const { maxRuns, timeZone } = this.options;
+    if (!this.task || (maxRuns && this._runCount >= maxRuns)) return undefined;
+    return getNextExecution(this.normalizeExpression(this.cronExpression), timeZone);
+  }
+
+  /**
    * Get job status
    */
   getStatus(): CronJobStatus {
@@ -159,7 +167,7 @@ class CronJob {
       name: this.name,
       isRunning: this._isRunning,
       lastExecution: this._lastExecution,
-      nextExecution: this._nextExecution,
+      nextExecution: this.getNextExecution(),
       runCount: this._runCount,
       enabled: this._enabled,
     };
