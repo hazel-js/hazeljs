@@ -182,28 +182,24 @@ export class CronService {
     const tokens = container.getTokens();
     for (const token of tokens) {
       if (typeof token !== 'function' || !token.prototype) continue;
+      let instance: unknown;
       try {
-        const instance = container.resolve(token);
-        if (!instance || typeof instance !== 'object') continue;
-        const metadata = getCronMetadata(instance);
-        if (metadata && metadata.length > 0) {
-          for (const job of metadata) {
-            const callback = (instance as Record<string, () => void | Promise<void>>)[
-              job.methodName
-            ];
-            if (typeof callback === 'function') {
-              this.registerJob(
-                job.options.name || job.methodName,
-                job.options.cronTime,
-                callback.bind(instance),
-                job.options
-              );
-              logger.info(`Registered cron job: ${job.options.name || job.methodName}`);
-            }
-          }
-        }
+        instance = container.resolve(token);
       } catch {
         // Skip request-scoped or unresolvable providers
+        continue;
+      }
+      if (!instance || typeof instance !== 'object') continue;
+      for (const job of getCronMetadata(instance) ?? []) {
+        const callback = (instance as Record<string, () => void | Promise<void>>)[job.methodName];
+        if (typeof callback !== 'function') continue;
+        const name = job.options.name || job.methodName;
+        try {
+          this.registerJob(name, job.options.cronTime, callback.bind(instance), job.options);
+          logger.info(`Registered cron job: ${name}`);
+        } catch (error) {
+          logger.error(`Failed to register cron job "${name}" on ${token.name}:`, error);
+        }
       }
     }
   }
@@ -227,7 +223,13 @@ export class CronService {
 
     // Auto-start if not explicitly disabled
     if (options.enabled !== false) {
-      job.start();
+      try {
+        job.start();
+      } catch (error) {
+        // For example an invalid time zone, which only shows when the job starts
+        this.jobs.delete(name);
+        throw error;
+      }
     }
   }
 
