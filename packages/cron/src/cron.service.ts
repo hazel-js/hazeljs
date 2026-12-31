@@ -223,7 +223,13 @@ export class CronService {
 
     // Auto-start if not explicitly disabled
     if (options.enabled !== false) {
-      job.start();
+      try {
+        job.start();
+      } catch (error) {
+        // For example an invalid time zone, which only shows when the job starts
+        this.jobs.delete(name);
+        throw error;
+      }
     }
   }
 

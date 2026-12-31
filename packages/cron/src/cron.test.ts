@@ -265,6 +265,48 @@ describe('CronService', () => {
     });
   });
 
+  describe('onApplicationBootstrap() with an invalid time zone', () => {
+    it('does not keep the failed job and still registers the other jobs', async () => {
+      class MixedService {
+        @Cron({ cronTime: EVERY_MINUTE, timeZone: 'Not/AZone', name: 'ghost' })
+        ghost(): void {
+          // noop
+        }
+
+        @Cron({ cronTime: EVERY_MINUTE, name: 'good-job' })
+        good(): void {
+          // noop
+        }
+      }
+      const instance = new MixedService();
+      (Container.getInstance as jest.Mock).mockReturnValue({
+        getTokens: () => [MixedService],
+        resolve: () => instance,
+      });
+      (logger.error as jest.Mock).mockClear();
+
+      await service.onApplicationBootstrap({} as never);
+
+      expect(logger.error).toHaveBeenCalledWith(
+        expect.stringContaining('ghost'),
+        expect.any(RangeError)
+      );
+      expect(service.getJobStatus('ghost')).toBeUndefined();
+      expect(service.getJobStatus('good-job')).toBeDefined();
+      expect(() => service.startAll()).not.toThrow();
+    });
+  });
+
+  describe('job options: runOnInit with a job that deletes itself', () => {
+    it('lets the first run delete its own job', () => {
+      service.registerJob('once', EVERY_MINUTE, () => void service.deleteJob('once'), {
+        cronTime: EVERY_MINUTE,
+        runOnInit: true,
+      });
+      expect(service.getJobStatus('once')).toBeUndefined();
+    });
+  });
+
   describe('getJobCount()', () => {
     it('returns 0 when no jobs registered', () => {
       expect(service.getJobCount()).toBe(0);
