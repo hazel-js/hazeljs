@@ -65,6 +65,19 @@ export class MetricsCollector {
     const successes = entries.filter((e) => e.success).length;
     const failures = total - successes;
     const durations = entries.map((e) => e.duration).sort((a, b) => a - b);
+    let lastSuccessTime: number | undefined;
+    let lastFailureTime: number | undefined;
+
+    for (let i = entries.length - 1; i >= 0; i--) {
+      if (lastSuccessTime === undefined && entries[i].success) {
+        lastSuccessTime = entries[i].timestamp;
+      } else if (lastFailureTime === undefined && !entries[i].success) {
+        lastFailureTime = entries[i].timestamp;
+      }
+      if (lastSuccessTime !== undefined && lastFailureTime !== undefined) {
+        break;
+      }
+    }
 
     return {
       totalCalls: total,
@@ -78,6 +91,8 @@ export class MetricsCollector {
       minResponseTime: durations[0],
       maxResponseTime: durations[durations.length - 1],
       lastCallTime: entries[entries.length - 1]?.timestamp,
+      lastSuccessTime,
+      lastFailureTime,
     };
   }
 

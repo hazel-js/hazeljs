@@ -128,6 +128,83 @@ describe('CircuitBreaker', () => {
       expect(metrics.failureCount).toBe(1);
       expect(metrics.failureRate).toBe(50);
     });
+
+    it('should report distinct lastSuccessTime and lastFailureTime for success then failure', async () => {
+      let now = 1000;
+      const spy = jest.spyOn(Date, 'now').mockImplementation(() => now);
+      try {
+        await breaker.execute(() => Promise.resolve('ok'));
+
+        now = 2000;
+        await breaker.execute(() => Promise.reject(new Error('fail'))).catch(() => {});
+
+        const metrics = breaker.getMetrics();
+        expect(metrics.lastSuccessTime).toBe(1000);
+        expect(metrics.lastFailureTime).toBe(2000);
+      } finally {
+        spy.mockRestore();
+      }
+    });
+
+    it('should report distinct lastFailureTime and lastSuccessTime for failure then success', async () => {
+      let now = 1000;
+      const spy = jest.spyOn(Date, 'now').mockImplementation(() => now);
+      try {
+        await breaker.execute(() => Promise.reject(new Error('fail'))).catch(() => {});
+
+        now = 2000;
+        await breaker.execute(() => Promise.resolve('ok'));
+
+        const metrics = breaker.getMetrics();
+        expect(metrics.lastFailureTime).toBe(1000);
+        expect(metrics.lastSuccessTime).toBe(2000);
+      } finally {
+        spy.mockRestore();
+      }
+    });
+
+    it('should clear expired outcome timestamps on sliding-window eviction', async () => {
+      let now = 1000;
+      const spy = jest.spyOn(Date, 'now').mockImplementation(() => now);
+      try {
+        const timedBreaker = new CircuitBreaker({
+          failureThreshold: 5,
+          timeout: 5000,
+          slidingWindow: { type: 'time', size: 1000 },
+        });
+
+        await timedBreaker.execute(() => Promise.resolve('ok'));
+
+        now = 1500;
+        await timedBreaker.execute(() => Promise.reject(new Error('fail'))).catch(() => {});
+
+        // At 2100, cutoff is 1100: success at 1000 evicted, failure at 1500 remains
+        now = 2100;
+        const metrics = timedBreaker.getMetrics();
+        expect(metrics.lastSuccessTime).toBeUndefined();
+        expect(metrics.lastFailureTime).toBe(1500);
+      } finally {
+        spy.mockRestore();
+      }
+    });
+
+    it('should clear lastSuccessTime and lastFailureTime on reset', async () => {
+      let now = 1000;
+      const spy = jest.spyOn(Date, 'now').mockImplementation(() => now);
+      try {
+        await breaker.execute(() => Promise.resolve('ok'));
+        now = 2000;
+        await breaker.execute(() => Promise.reject(new Error('fail'))).catch(() => {});
+
+        breaker.reset();
+
+        const metrics = breaker.getMetrics();
+        expect(metrics.lastSuccessTime).toBeUndefined();
+        expect(metrics.lastFailureTime).toBeUndefined();
+      } finally {
+        spy.mockRestore();
+      }
+    });
   });
 
   describe('reset', () => {

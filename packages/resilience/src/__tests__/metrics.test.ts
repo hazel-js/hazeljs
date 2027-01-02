@@ -69,6 +69,67 @@ describe('MetricsCollector', () => {
 
     expect(collector.getCallCount()).toBe(0);
     expect(collector.getFailureRate()).toBe(0);
+    expect(collector.getSnapshot().lastSuccessTime).toBeUndefined();
+    expect(collector.getSnapshot().lastFailureTime).toBeUndefined();
+  });
+
+  it('should return undefined timestamps for empty metrics', () => {
+    const snapshot = collector.getSnapshot();
+    expect(snapshot.lastCallTime).toBeUndefined();
+    expect(snapshot.lastSuccessTime).toBeUndefined();
+    expect(snapshot.lastFailureTime).toBeUndefined();
+  });
+
+  it('should track independent lastSuccessTime and lastFailureTime', () => {
+    let now = 1000;
+    const spy = jest.spyOn(Date, 'now').mockImplementation(() => now);
+    try {
+      collector.recordSuccess(10);
+
+      now = 2000;
+      collector.recordFailure(20, 'err');
+
+      const afterFailure = collector.getSnapshot();
+      expect(afterFailure.lastSuccessTime).toBe(1000);
+      expect(afterFailure.lastFailureTime).toBe(2000);
+      expect(afterFailure.lastCallTime).toBe(2000);
+
+      now = 3000;
+      collector.recordSuccess(30);
+
+      const afterSuccess = collector.getSnapshot();
+      expect(afterSuccess.lastSuccessTime).toBe(3000);
+      expect(afterSuccess.lastFailureTime).toBe(2000);
+      expect(afterSuccess.lastCallTime).toBe(3000);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('should clear outcome timestamps when entries expire from the window', () => {
+    let now = 1000;
+    const spy = jest.spyOn(Date, 'now').mockImplementation(() => now);
+    try {
+      const shortWindow = new MetricsCollector(1000);
+      shortWindow.recordSuccess(10);
+
+      now = 1500;
+      shortWindow.recordFailure(20, 'err');
+
+      // At 2100, cutoff is 1100: success at 1000 evicted, failure at 1500 remains
+      now = 2100;
+      const partial = shortWindow.getSnapshot();
+      expect(partial.lastSuccessTime).toBeUndefined();
+      expect(partial.lastFailureTime).toBe(1500);
+
+      // At 2600, cutoff is 1600: both entries evicted
+      now = 2600;
+      const empty = shortWindow.getSnapshot();
+      expect(empty.lastSuccessTime).toBeUndefined();
+      expect(empty.lastFailureTime).toBeUndefined();
+    } finally {
+      spy.mockRestore();
+    }
   });
 });
 
