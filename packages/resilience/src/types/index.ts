@@ -126,6 +126,8 @@ export interface MetricsSnapshot {
   minResponseTime: number;
   maxResponseTime: number;
   lastCallTime?: number;
+  lastSuccessTime?: number;
+  lastFailureTime?: number;
 }
 
 export interface MetricsEntry {

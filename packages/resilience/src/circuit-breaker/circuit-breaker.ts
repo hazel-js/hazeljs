@@ -129,8 +129,8 @@ export class CircuitBreaker extends EventEmitter {
       failureCount: snapshot.failureCalls,
       failureRate: snapshot.failureRate,
       state: this.state,
-      lastFailureTime: snapshot.failureCalls > 0 ? snapshot.lastCallTime : undefined,
-      lastSuccessTime: snapshot.successCalls > 0 ? snapshot.lastCallTime : undefined,
+      lastFailureTime: snapshot.lastFailureTime,
+      lastSuccessTime: snapshot.lastSuccessTime,
       averageResponseTime: snapshot.averageResponseTime,
       p99ResponseTime: snapshot.p99ResponseTime,
     };
